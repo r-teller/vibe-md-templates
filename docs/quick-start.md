@@ -1,96 +1,83 @@
-# Quick Start Guide
+# Quick Start
 
-Get up and running with Claude Code in 5 minutes using our starter templates.
+Get up and running with vibe-md-templates in under 5 minutes.
 
-## Step 1: Choose Your Project Type
+## Key Concepts (60-second version)
 
-**🌐 Web Application** - Building a website, web app, or SaaS product  
-**🛠️ CLI Tool** - Creating a command-line utility or script  
-**🔌 API/Service** - Developing a backend service or API  
-**📱 Mobile App** - Building a mobile application  
+- **`.claude/` directory** — Claude Code automatically reads files in this folder to understand your project. Think of it as Claude's memory.
+- **Slash commands** — Type `/gogogo` in Claude Code and it runs the instructions in `.claude/commands/gogogo.md`. Saved prompts that automate workflows.
+- **Templates** — Pre-written files you fill in with your project details (what you're building, how it's built, security rules, etc.).
+- **Rules** — Files in `.claude/rules/` that Claude Code loads into every conversation automatically. Constraints you never want forgotten.
+- **Skills** — Interactive dispatchers (like `/scribe`) that route your request to the right specialist agent.
+- **Agents** — Specialist workers that run in their own context to do focused tasks (review UI, draft a PRD, analyze your backlog).
 
-## Step 2: Set Up Your Project Directory
+## 1. Choose Your Tier
 
-Create a new directory for your project and navigate into it:
+| Tier | Best For | Key Features |
+|------|----------|-------------|
+| **Starter** | Solo devs, small projects, trying it out | Core docs (PRD, infra, changelog). No dependencies. Simple slash commands. |
+| **Builder** | Active projects, small teams | Full docs + security, tests. Beads issue tracking. Skills and agents (scribe, quartermaster, herald). |
+| **Scale** | Large projects, multi-agent workflows | Architecture split (backend, frontend, data-model), bead templates with sizing and readiness gates, multi-agent coordination, Playwright integration. |
+
+Not sure? Start with the bootstrap (step 3) and it will recommend a tier.
+
+## 2. Clone the Repo
 
 ```bash
-mkdir my-awesome-project
-cd my-awesome-project
+git clone https://github.com/kylemoschetto/vibe-md-templates.git
 ```
 
-## Step 3: Copy the Templates
+## 3. Bootstrap (Recommended)
 
-Copy all template files to your project directory:
+Run the bootstrap script from the starter kit directory:
 
 ```bash
-# If you cloned this repo
-cp /path/to/claude-code-starter/templates/* .
-
-# Or copy them manually from wherever you saved them
+cd vibe-md-templates
+./bootstrap.sh                          # Interactive — asks tier + tracker
+./bootstrap.sh ~/my-plan.md             # With a source doc to pre-populate from
+./bootstrap.sh --tier builder --tracker beads  # Skip prompts
+./bootstrap.sh --dry-run --tier scale   # Preview without changes
 ```
 
-You should now have these files in your project:
-- `claude.md` - Master context file
-- `prd.md` - Product requirements
-- `infra.md` - Technical setup
-- `workflow.md` - Development process
-- `security.md` - Security requirements
-- `sbom.md` - Dependencies
-- `tests.md` - Testing strategy
-- `changelog.md` - Version tracking
+The script checks prerequisites, asks what you're building and how you want to track work, copies the right templates, and launches Claude Code to fill them in.
 
-## Step 4: Run the Interactive Setup
+## 4. Manual Setup (Alternative)
 
-Copy the content from `prompts/setup-project.prompt` and paste it into Claude Code. This will guide you through populating all the templates with your project-specific information.
+Copy a tier's templates directly into your project:
 
-Alternatively, you can use the PRD-focused prompt from `prompts/create-prd.prompt` if you want to start with just the product requirements. This step should take between 5-15 minutes, depending on how familiar you are with this process. **We highly recommend starting with the prd, and then running the Interactive Setup!**
+```bash
+# Starter
+cp -r templates/1-starter/* my-project/.claude/
 
-## Step 5: Start Building
+# Builder
+cp -r templates/2-builder/* my-project/.claude/
 
-Once your templates are populated:
+# Scale
+cp -r templates/3-scale/* my-project/.claude/
+```
 
-1. Open Claude Code
-2. Make sure it can see your template files
-3. Start describing what you want to build
-4. Claude Code will use your templates to understand your project and build accordingly
+## 5. Dependencies (Builder/Scale Only)
 
-## Example First Request
+If you chose Beads as your tracker, `bootstrap.sh` will check for and offer to install Dolt and Beads. If you skipped this or chose a different tracker, you can always add beads later:
 
-Try something like:
+```bash
+brew install dolt                # macOS (see docs.dolthub.com for Linux)
+npm install -g beads-ts
+bd quickstart
+```
 
-> "I want to create the main landing page for my app. Use the requirements from my PRD and follow the technical setup from my infrastructure file."
+## 6. Start Building
 
-Claude Code will read your templates and build exactly what you need!
+Open Claude Code in your project and run:
 
-## Tips for Success
+```
+/gogogo
+```
 
-### ✅ Do This
-- Fill out templates completely during setup
-- Keep templates updated as your project evolves  (The workflow.md file contains a method to automatically do this for you) 
-- Start with simple features and build up complexity
-- Use the conflict resolution system in `claude.md` when templates disagree
-
-### ❌ Avoid This
-- Leaving template fields empty or with placeholder text
-- Contradicting information between different templates
-- Changing core architecture decisions mid-project without updating templates
-- Ignoring security and testing templates for "quick" projects
-
-## Next Steps
-
-- Read the [Template Guide](template-guide.md) for detailed explanations
-- Check out the `/examples/` folder for inspiration
-- Try `/scribe` for document creation and planning workflows
-- Try `/quartermaster` for technical architecture analysis
-- Start building your first feature!
-
-## Need Help?
-
-- Review the main README.md for comprehensive information
-- Look at example projects in `/examples/`
-- Open an issue if you find problems
-- The templates are designed to be self-documenting - read the comments!
+This starts a full session -- reads your docs, checks for pending work, and gets you oriented.
 
 ---
 
-**Ready to build something amazing? Lets Go!**
+For detailed template documentation, see [template-guide.md](template-guide.md).
+
+For command and skill reference, see [commands-guide.md](commands-guide.md).
