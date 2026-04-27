@@ -110,7 +110,8 @@ Scan the source document and fill in what you can:
 - **`infra.md`** — Extract language, framework, architecture, how to run, data storage, external services.
 - **`security.md`** (Builder/Scale) — Extract auth method, data sensitivity, secrets approach.
 - **`tests.md`** (Builder/Scale) — Extract testing frameworks, test strategy, key scenarios.
-- **`sbom.md`** (Scale) — Extract technology stack with versions.
+- **`architecture.md`** (Scale) — Extract tech stack with versions, system diagram, technology decisions.
+- **`backend.md`** / **`frontend.md`** / **`data-model.md`** (Scale) — Extract API routes, UI patterns, and schema if present in source.
 - **`rules/standards.md`** (Builder/Scale) — Extract any coding conventions, patterns, or constraints mentioned.
 
 Mark anything you couldn't determine with `[TODO: fill in]` so the user can find and complete them.

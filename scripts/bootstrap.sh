@@ -8,7 +8,7 @@
 #
 # Options:
 #   --tier <starter|builder|scale>    Skip tier selection prompt
-#   --tracker <beads|github|none>     Skip tracker selection prompt
+#   --tracker <beads|none>            Skip tracker selection prompt
 #   --with-metrics                    Layer the metrics extension on tier 3 (effort tracking, metrics.jsonl)
 #   --target <path>                   Target project directory (default: cwd)
 #   --dry-run                         Preview changes without modifying anything
@@ -103,7 +103,7 @@ fail()  { printf "%b\n" "${RED}${BOLD}[fail]${NC}  $1"; exit 1; }
 # Strip tracker-conditional blocks from template files.
 # Usage: strip_tracker_blocks <file> <selected_tracker>
 # Keeps content inside <!-- tracker:<selected> --> blocks, removes others.
-# Tracker values: beads, github, none
+# Tracker values: beads, none
 strip_tracker_blocks() {
     local file="$1"
     local keep="$2"
@@ -112,7 +112,7 @@ strip_tracker_blocks() {
 
     awk -v keep="$keep" '
     BEGIN { printing = 1 }
-    /^<!-- tracker:[a-z]+ -->/ {
+    /^[[:space:]>]*(#[[:space:]]+)?<!-- tracker:[a-z]+ -->/ {
         # Extract tracker name: split "<!-- tracker:beads -->" on ":"
         split($0, parts, ":")
         sub(/ .*/, "", parts[2])
@@ -123,7 +123,7 @@ strip_tracker_blocks() {
         }
         next
     }
-    /^<!-- \/tracker:[a-z]+ -->/ {
+    /^[[:space:]>]*(#[[:space:]]+)?<!-- \/tracker:[a-z]+ -->/ {
         printing = 1
         next
     }
@@ -530,9 +530,13 @@ else
 
     # Initialize beads if selected
     if [ "$TRACKER" = "beads" ]; then
-        info "Initializing beads..."
-        (cd "$TARGET_DIR" && bd quickstart 2>/dev/null) || warn "bd quickstart failed — you may need to run it manually"
-        ok "Beads initialized"
+        if [ ! -d "$TARGET_DIR/.beads" ]; then
+            info "Initializing beads..."
+            (cd "$TARGET_DIR" && bd quickstart 2>/dev/null) || warn "bd quickstart failed — you may need to run it manually"
+            ok "Beads initialized"
+        else
+            ok "Beads already initialized (.beads/ exists)"
+        fi
     fi
 fi
 

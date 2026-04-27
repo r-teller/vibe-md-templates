@@ -1,6 +1,8 @@
 #!/bin/bash
 # =============================================================================
-# prd-builder.sh — Guided Q&A to build a product requirements document
+# prd-builder.sh — Guided Q&A that produces a project plan markdown
+# (default: ./plan.md) for `bootstrap.sh --use-plan`. Not a PRD generator —
+# that's `prd.md` in the templates, populated during/after bootstrap.
 # =============================================================================
 #
 # Usage:
@@ -53,7 +55,23 @@ while [[ $# -gt 0 ]]; do
             DRY_RUN=true
             shift ;;
         -h|--help)
-            head -22 "$0" | tail -19
+            cat <<'EOF'
+Usage:
+  ./prd-builder.sh [options]
+
+Options:
+  --output <path>       Output file path (default: ./plan.md)
+  --dangerous           Skip Claude Code permission prompts
+  --dry-run             Show what would happen without running Claude
+
+Examples:
+  ./prd-builder.sh                           # Interactive, saves to ./plan.md
+  ./prd-builder.sh --output ~/my-project.md  # Custom output path
+  ./prd-builder.sh --dangerous               # No permission prompts
+
+After building the plan, use it with bootstrap:
+  ./bootstrap.sh --use-plan plan.md --tier builder
+EOF
             exit 0 ;;
         *)
             fail "Unknown option: $1. Run with --help for usage." ;;
