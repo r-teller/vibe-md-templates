@@ -9,6 +9,8 @@
 # Options:
 #   --tier <starter|builder|scale>    Skip tier selection prompt
 #   --tracker <beads|github|none>     Skip tracker selection prompt
+#   --with-metrics                    Layer the metrics extension on tier 3 (effort tracking, metrics.jsonl)
+#   --add-extension <name>            Add an extension to an existing project without changing tier (e.g., metrics)
 #   --target <path>                   Target project directory (default: cwd)
 #   --dry-run                         Preview changes without modifying anything
 #   --dangerous                       Skip all Claude Code permission prompts
@@ -16,6 +18,8 @@
 # Examples:
 #   ./convert.sh                                    # Interactive
 #   ./convert.sh --tier builder --tracker beads      # Non-interactive
+#   ./convert.sh --tier scale --with-metrics         # Tier 3 conversion with metrics extension
+#   ./convert.sh --add-extension metrics              # Add metrics extension to existing tier 3 project
 #   ./convert.sh --target ~/my-project --tier scale  # Specific directory
 #   ./convert.sh --dry-run --tier builder             # Preview only
 #   ./convert.sh --dangerous --tier builder            # No permission prompts
@@ -34,6 +38,9 @@ TARGET_DIR="$(pwd)"
 DRY_RUN=false
 DANGEROUS=false
 SOURCE_DOC=""
+WITH_METRICS=false
+WITH_METRICS_SET=false
+ADD_EXTENSION=""
 
 # Colors
 RED='\033[0;31m'
@@ -79,6 +86,29 @@ strip_tracker_blocks() {
     mv "$temp" "$file"
 }
 
+# Process metrics-conditional blocks from template files.
+# Usage: process_metrics_blocks <file> <enabled>
+# enabled = "true": remove just the marker lines, preserve content
+# enabled = "false": remove markers AND content between them
+process_metrics_blocks() {
+    local file="$1"
+    local enabled="$2"
+    local temp
+    temp=$(mktemp)
+
+    if [ "$enabled" = "true" ]; then
+        grep -v -E '^[[:space:]]*(#[[:space:]]+)?<!-- /?metrics:on -->[[:space:]]*$' "$file" > "$temp"
+    else
+        awk '
+        /^[[:space:]]*(#[[:space:]]+)?<!-- metrics:on -->[[:space:]]*$/ { in_block = 1; next }
+        /^[[:space:]]*(#[[:space:]]+)?<!-- \/metrics:on -->[[:space:]]*$/ { in_block = 0; next }
+        !in_block { print }
+        ' "$file" > "$temp"
+    fi
+
+    mv "$temp" "$file"
+}
+
 # =============================================================================
 # Parse arguments
 # =============================================================================
@@ -95,9 +125,8 @@ while [[ $# -gt 0 ]]; do
         --tracker)
             case "$2" in
                 beads)  TRACKER="beads" ;;
-                github) TRACKER="github-issues" ;;
                 none)   TRACKER="none" ;;
-                *) fail "Invalid tracker: $2. Use beads, github, or none." ;;
+                *) fail "Invalid tracker: $2. Use beads or none." ;;
             esac
             shift 2 ;;
         --target)
@@ -109,6 +138,13 @@ while [[ $# -gt 0 ]]; do
         --dangerous)
             DANGEROUS=true
             shift ;;
+        --with-metrics)
+            WITH_METRICS=true
+            WITH_METRICS_SET=true
+            shift ;;
+        --add-extension)
+            ADD_EXTENSION="$2"
+            shift 2 ;;
         --use-plan)
             SOURCE_DOC="$2"
             shift 2 ;;
@@ -132,6 +168,132 @@ command -v claude >/dev/null 2>&1 || fail "Claude Code is not installed. Run: cu
 ok "claude"
 
 echo ""
+
+# =============================================================================
+# Extension-only mode: --add-extension <name>
+# Layers an extension over an existing project without changing tier
+# =============================================================================
+if [ -n "$ADD_EXTENSION" ]; then
+    case "$ADD_EXTENSION" in
+        metrics)
+            EXT_DIR="$REPO_DIR/templates/extensions/metrics"
+            if [ ! -d "$EXT_DIR" ]; then
+                fail "Extension not found: $EXT_DIR"
+            fi
+            if [ ! -d "$TARGET_DIR/.claude" ]; then
+                fail "No .claude/ directory in $TARGET_DIR. Run bootstrap.sh or convert.sh --tier first."
+            fi
+
+            # =====================================================================
+            # Guard: detect tracker:none projects.
+            # The metrics extension is hardcoded to beads vocabulary (bead_id, --bead),
+            # so layering it onto a tracker:none project produces a broken state.
+            # Mirrors the tracker:none + --with-metrics guard further below.
+            # Detection strategy:
+            #   Primary:   absence of .beads/ directory (beads projects always have it)
+            #   Secondary: scan workflow*.md for `bd ` commands (suggests beads)
+            # =====================================================================
+            DETECTED_TRACKER_NONE=false
+            DETECTION_AMBIGUOUS=false
+            if [ ! -d "$TARGET_DIR/.beads" ]; then
+                DETECTED_TRACKER_NONE=true
+                # Secondary check: if workflow.md still references bd commands, the
+                # project may be mid-conversion or .beads/ was removed by mistake.
+                # Treat as ambiguous and ask the user, rather than refusing outright.
+                WORKFLOW_FILES=()
+                for wf in "$TARGET_DIR/.claude/rules/workflow.md" \
+                          "$TARGET_DIR/.claude/rules/workflow-execution.md" \
+                          "$TARGET_DIR/.claude/rules/workflow-session.md" \
+                          "$TARGET_DIR/.claude/rules/workflow-planning.md"; do
+                    [ -f "$wf" ] && WORKFLOW_FILES+=("$wf")
+                done
+                if [ ${#WORKFLOW_FILES[@]} -gt 0 ]; then
+                    if grep -q -E '(^|[^A-Za-z])bd [a-z]' "${WORKFLOW_FILES[@]}" 2>/dev/null; then
+                        DETECTION_AMBIGUOUS=true
+                    fi
+                fi
+            fi
+
+            if [ "$DETECTED_TRACKER_NONE" = true ] && [ "$DETECTION_AMBIGUOUS" = false ]; then
+                echo ""
+                warn "This project appears to be configured with tracker:none"
+                warn "(no .beads/ directory found, no bd commands in workflow rules)."
+                warn ""
+                warn "The metrics extension is currently hardcoded to beads vocabulary"
+                warn "(bead_id, --bead) and is not yet supported with tracker:none."
+                warn "A future Phase 4 vocabulary rename will lift this restriction."
+                echo ""
+                printf "%b\n" "${BOLD}Options:${NC}"
+                echo "  - Switch this project to the beads tracker first, then re-run --add-extension metrics"
+                echo "  - Wait for Phase 4 vocabulary support for tracker:none + metrics"
+                echo ""
+                fail "Aborted: cannot add metrics extension to tracker:none project."
+            fi
+
+            if [ "$DETECTED_TRACKER_NONE" = true ] && [ "$DETECTION_AMBIGUOUS" = true ]; then
+                echo ""
+                warn "Ambiguous project state detected:"
+                warn "  - No .beads/ directory found (suggests tracker:none)"
+                warn "  - But workflow rules still contain 'bd ' commands (suggests beads)"
+                warn ""
+                warn "If this project was originally bootstrapped with --tracker none,"
+                warn "the metrics extension will produce a broken state because it is"
+                warn "hardcoded to beads vocabulary (bead_id, --bead). A future Phase 4"
+                warn "vocabulary rename will lift this restriction."
+                echo ""
+                read -p "Proceed anyway? [y/N]: " ambiguous_choice
+                if [ "$ambiguous_choice" != "y" ] && [ "$ambiguous_choice" != "Y" ]; then
+                    fail "Aborted by user. Switch to beads tracker first, or wait for Phase 4."
+                fi
+                warn "Proceeding despite ambiguous state — verify metrics output afterward."
+                echo ""
+            fi
+
+            info "Adding metrics extension to existing project at $TARGET_DIR ..."
+            echo ""
+
+            if [ "$DRY_RUN" = true ]; then
+                info "[DRY RUN] Would copy:"
+                echo "    $EXT_DIR/hooks/token-tracking.sh → $TARGET_DIR/.claude/hooks/token-tracking.sh (replace)"
+                echo "    $EXT_DIR/schemas/metrics.schema.json → $TARGET_DIR/.claude/schemas/metrics.schema.json"
+                echo ""
+                info "[DRY RUN] Would process <!-- metrics:on --> blocks in .claude/*.md and .claude/**/*.md to preserve content."
+                echo ""
+                warn "If your project's command/workflow files were bootstrapped without --with-metrics,"
+                warn "their <!-- metrics:on --> blocks were already stripped. To recover the metrics-related"
+                warn "instructions, diff against templates/3-scale/{commands,rules}/ and merge manually."
+                exit 0
+            fi
+
+            # Copy extension files
+            mkdir -p "$TARGET_DIR/.claude/hooks" "$TARGET_DIR/.claude/schemas"
+            cp "$EXT_DIR/hooks/token-tracking.sh" "$TARGET_DIR/.claude/hooks/token-tracking.sh"
+            chmod +x "$TARGET_DIR/.claude/hooks/token-tracking.sh"
+            cp "$EXT_DIR/schemas/metrics.schema.json" "$TARGET_DIR/.claude/schemas/metrics.schema.json"
+            ok "Extension files installed"
+
+            # Activate any metrics:on blocks still present (preserve content, strip markers)
+            find "$TARGET_DIR/.claude" -name "*.md" -o -name "*.yaml" | while read -r f; do
+                if grep -q '<!-- metrics:on -->' "$f" 2>/dev/null; then
+                    process_metrics_blocks "$f" "true"
+                fi
+            done
+            ok "Metrics blocks activated where present"
+
+            echo ""
+            warn "If your command/workflow files were bootstrapped WITHOUT --with-metrics,"
+            warn "their <!-- metrics:on --> blocks were already stripped at that time."
+            warn "To recover the metrics instructions, diff against templates/3-scale/ and merge manually."
+            warn "  Affected files typically: commands/{gogogo,leroy,wrapup}.md, rules/workflow-execution.md, rules/workflow-session.md"
+            echo ""
+            ok "Metrics extension added. See $EXT_DIR/README.md for usage."
+            exit 0
+            ;;
+        *)
+            fail "Unknown extension: $ADD_EXTENSION. Available: metrics"
+            ;;
+    esac
+fi
 
 # =============================================================================
 # Step 2: Audit existing setup
@@ -167,7 +329,7 @@ if [ -z "$TIER" ]; then
     INFERRED=""
     if [ "$EXISTING_CLAUDE" = true ]; then
         if [ -d "$TARGET_DIR/.claude/rules" ] || [ -f "$TARGET_DIR/.claude/security.md" ]; then
-            if [ -f "$TARGET_DIR/.claude/sbom.md" ] || [ -f "$TARGET_DIR/.claude/rules/bead-templates.md" ]; then
+            if [ -f "$TARGET_DIR/.claude/sbom.md" ] || [ -f "$TARGET_DIR/.claude/rules/work-item-templates.md" ] || [ -f "$TARGET_DIR/.claude/rules/bead-templates.md" ]; then
                 INFERRED="Scale"
             else
                 INFERRED="Builder"
@@ -210,15 +372,13 @@ if [ -z "$TRACKER" ] && [ "$TIER" != "1-starter" ]; then
         printf "%b\n" "${BOLD}How do you want to track work?${NC}"
         echo ""
         printf "  1) ${GREEN}Beads${NC}         — Lightweight issue tracker in your repo\n"
-        printf "  2) ${YELLOW}GitHub Issues${NC} — Use GitHub's built-in tracker\n"
-        printf "  3) ${CYAN}None${NC}          — No formal tracking\n"
+        printf "  2) ${CYAN}None${NC}          — No formal tracking (just git commits + handoff.yaml)\n"
         echo ""
-        read -p "Choose a tracker [1/2/3]: " tracker_choice
+        read -p "Choose a tracker [1/2]: " tracker_choice
 
         case "$tracker_choice" in
             1) TRACKER="beads" ;;
-            2) TRACKER="github-issues" ;;
-            3) TRACKER="none" ;;
+            2) TRACKER="none" ;;
             *) fail "Invalid choice." ;;
         esac
     fi
@@ -228,6 +388,81 @@ fi
 
 ok "Tracker: $TRACKER"
 echo ""
+
+# =============================================================================
+# Step 4b: Ask metrics extension (only for tier 3, only if not explicitly set)
+# Skip the prompt entirely when tracker:none — metrics extension is hardcoded
+# to beads vocabulary (bead_id, --bead) and isn't supported with tracker:none yet.
+# =============================================================================
+if [ "$TIER" = "3-scale" ] && [ "$WITH_METRICS_SET" = false ] && [ "$TRACKER" != "none" ]; then
+    printf "%b\n" "${BOLD}Enable metrics extension?${NC}"
+    echo ""
+    echo "  Adds phase-aware token tracking, per-bead effort metrics in .claude/metrics.jsonl,"
+    echo "  cynefin-tagged data collection, and orphan detection. See:"
+    echo "    templates/extensions/metrics/README.md"
+    echo ""
+    read -p "Enable metrics extension? [y/N]: " metrics_choice
+    if [ "$metrics_choice" = "y" ] || [ "$metrics_choice" = "Y" ]; then
+        WITH_METRICS=true
+    fi
+    echo ""
+elif [ "$TIER" = "3-scale" ] && [ "$WITH_METRICS_SET" = false ] && [ "$TRACKER" = "none" ]; then
+    info "Metrics extension prompt skipped (not available with tracker:none)."
+    echo ""
+fi
+
+if [ "$WITH_METRICS" = true ] && [ "$TIER" != "3-scale" ]; then
+    warn "Metrics extension only applies to tier 3 (scale). Ignoring --with-metrics for $TIER_NAME."
+    WITH_METRICS=false
+fi
+
+# =============================================================================
+# Guard: tracker:none + --with-metrics is currently broken.
+# The metrics extension's schema (templates/extensions/metrics/schemas/metrics.schema.json)
+# requires bead_id, and the CLI (templates/extensions/metrics/hooks/token-tracking.sh)
+# uses --bead <id>. A tracker:none user has no bd <id> system to populate these.
+# A future Phase 4 vocabulary rename will lift this restriction.
+# =============================================================================
+if [ "$TRACKER" = "none" ] && [ "$WITH_METRICS" = true ]; then
+    echo ""
+    warn "The metrics extension is currently hardcoded to beads vocabulary"
+    warn "(bead_id, --bead) and is not yet supported with tracker:none."
+    warn "A future Phase 4 vocabulary rename will lift this restriction."
+    echo ""
+    printf "%b\n" "${BOLD}Choose:${NC}"
+    echo "  1) Drop metrics extension (proceed with tracker:none, no metrics)"
+    echo "  2) Switch to beads tracker (proceed with metrics enabled)"
+    echo "  3) Abort"
+    echo ""
+    read -p "Choose [1/2/3]: " metrics_guard_choice
+    case "$metrics_guard_choice" in
+        1)
+            WITH_METRICS=false
+            warn "Metrics extension disabled. Continuing with tracker:none."
+            ;;
+        2)
+            TRACKER="beads"
+            TRACKER_KEY="beads"
+            info "Switched to beads tracker. Continuing with metrics enabled."
+            ;;
+        3)
+            fail "Aborted by user."
+            ;;
+        *)
+            fail "Invalid choice. Aborting."
+            ;;
+    esac
+    echo ""
+fi
+
+if [ "$TIER" = "3-scale" ]; then
+    if [ "$WITH_METRICS" = true ]; then
+        ok "Metrics extension: enabled"
+    else
+        ok "Metrics extension: disabled"
+    fi
+    echo ""
+fi
 
 # =============================================================================
 # Step 5: Check beads dependencies (if needed)
@@ -385,9 +620,7 @@ else
 
     # Map tracker flag to marker name
     TRACKER_KEY="beads"
-    if [ "$TRACKER" = "github-issues" ]; then
-        TRACKER_KEY="github"
-    elif [ "$TRACKER" = "none" ]; then
+    if [ "$TRACKER" = "none" ]; then
         TRACKER_KEY="none"
     fi
 
@@ -403,10 +636,36 @@ else
         ok "New templates adapted for $TRACKER tracker"
     fi
 
-    # Remove beads-only files for non-beads trackers
-    if [ "$TRACKER_KEY" != "beads" ]; then
-        rm -f "$TARGET_DIR/.claude/rules/bead-templates.md"
+    # Process metrics-conditional blocks in newly added files
+    if [ ${#ADDED[@]} -gt 0 ]; then
+        for rel in "${ADDED[@]}"; do
+            f="$TARGET_DIR/.claude/$rel"
+            if [ -f "$f" ] && grep -q '<!-- metrics:on -->' "$f" 2>/dev/null; then
+                process_metrics_blocks "$f" "$WITH_METRICS"
+            fi
+        done
+        ok "Metrics blocks processed in new files (enabled=$WITH_METRICS)"
     fi
+
+    # Layer metrics extension files over tier 3 (only if enabled and tier 3)
+    if [ "$WITH_METRICS" = true ] && [ "$TIER" = "3-scale" ]; then
+        info "Layering metrics extension files..."
+        EXT_DIR="$REPO_DIR/templates/extensions/metrics"
+        if [ -f "$EXT_DIR/hooks/token-tracking.sh" ]; then
+            cp "$EXT_DIR/hooks/token-tracking.sh" "$TARGET_DIR/.claude/hooks/token-tracking.sh"
+            chmod +x "$TARGET_DIR/.claude/hooks/token-tracking.sh"
+        fi
+        if [ -f "$EXT_DIR/schemas/metrics.schema.json" ]; then
+            mkdir -p "$TARGET_DIR/.claude/schemas"
+            cp "$EXT_DIR/schemas/metrics.schema.json" "$TARGET_DIR/.claude/schemas/"
+        fi
+        ok "Metrics extension installed"
+    fi
+
+    # Note: rules/work-item-templates.md is tracker-agnostic via conditional blocks.
+    # Legacy bead-templates.md (from earlier kit versions) is also kept for backward
+    # compatibility with existing projects — its conditional blocks will be processed
+    # during the strip_tracker_blocks pass.
 
     # Initialize beads if selected
     if [ "$TRACKER" = "beads" ] && [ "$EXISTING_BEADS" = false ]; then

@@ -1,6 +1,6 @@
 ---
 name: scribe-init
-description: "Use proactively to set up a repo for autonomous/assisted development: review any provided source doc (e.g., foo.md or prd.md), detect missing template placeholders across project markdown files, initialize beads (bd) for issue tracking, and produce completed, ready-to-use docs (updating files when appropriate)."
+description: "Use proactively to set up a repo for autonomous/assisted development: review any provided source doc (e.g., foo.md or prd.md), detect missing template placeholders across project markdown files, initialize the project's issue tracking, and produce completed, ready-to-use docs (updating files when appropriate)."
 tools: Read, Write, Edit, MultiEdit, Grep, Glob, LS, Bash
 model: sonnet
 permissionMode: default
@@ -11,7 +11,15 @@ color: green
 
 Purpose: Turn a partially-defined repo into an execution-ready project workspace by completing the markdown "operating docs" and initializing issue tracking.
 
-> Use this agent to (1) review a source document like `foo.md` / `prd.md` if provided, (2) fill in missing fields/placeholders across project templates, (3) set up beads (`bd`) for issue tracking, and (4) optionally create initial issues from planned work.
+> **Terminology for this project:**
+> <!-- tracker:beads -->
+> "Work item" / "item" / "issue" throughout this file refers to a **bead** — managed via the beads (`bd`) CLI.
+> <!-- /tracker:beads -->
+> <!-- tracker:none -->
+> "Work item" / "item" / "issue" throughout this file refers to a tracked unit of work recorded in `handoff.yaml` `next_steps` (no formal tracker is configured).
+> <!-- /tracker:none -->
+
+> Use this agent to (1) review a source document like `foo.md` / `prd.md` if provided, (2) fill in missing fields/placeholders across project templates, (3) set up issue tracking, and (4) optionally create initial work items from planned work.
 
 ---
 
@@ -48,23 +56,47 @@ Build a concise "missing info" list per file.
 
 ---
 
-## 3) Beads (bd) initialization + issue creation
+## 3) Tracker initialization + initial work item creation
 
-### 3.1 Initialize beads if needed
+### 3.1 Initialize the tracker if needed
+
+<!-- tracker:beads -->
 - First, check whether beads is already initialized (look for common markers like `.beads/`, `beads/`, or whatever `bd status` indicates).
 - If not initialized, run: `bd init`
 - Report what you did and any commands run.
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+- No formal tracker is configured for this project; work items live in `handoff.yaml` under `next_steps`.
+- Verify that `handoff.yaml` exists at the project root (it ships with the 2-builder/3-scale templates). If absent, create one with the standard top-level keys: `entries:` (list, newest-first) and `next_steps:` (list).
+- Confirm `next_steps` is present (even if empty) so subsequent steps have a place to append. Do not invent additional schema — keep entries as one-line strings consistent with `rules/work-item-templates.md` and `rules/workflow-planning.md`.
+- Report what you did and any files touched.
+<!-- /tracker:none -->
 
-### 3.2 Offer to create initial issues
+### 3.2 Offer to create initial work items
 Ask the user a single yes/no:
-- "Do you want me to create initial beads issues from your PRD/features?"
+- "Do you want me to create initial work items from your PRD/features?"
 
 If yes:
 - Extract candidate work items from `architecture.md` Product Guidance (or the provided doc).
-- Propose 5–20 issues grouped by theme.
+- Propose 5–20 items grouped by theme.
+
+<!-- tracker:beads -->
 - If the user approves, generate `bd create "..." --type feature|task` commands.
 
 (If beads CLI differs in this repo, adapt, but keep the intent.)
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+- If the user approves, append the items to `handoff.yaml` `next_steps` as one-line entries. Use the stub template format from `rules/work-item-templates.md` (a short title plus inline annotations such as `(feature)`, `(task)`, `(P2)`, persona/phase tags). Order the list by priority/sequence — the prose order is the queue.
+
+Example (yaml fragment to append):
+
+```yaml
+next_steps:
+  - "Implement auth endpoint (feature, P1, persona:backend)"
+  - "Add auth tests (task, P2)"
+  - "Update API docs for auth (chore, P3)"
+```
+<!-- /tracker:none -->
 
 ---
 
@@ -98,7 +130,7 @@ When delivering results:
 1) "Repo Setup Summary" (what files were touched/created, what commands were run)
 2) Completed file contents (each in its own markdown code block)
 3) "Open Questions / Assumptions" (if any)
-4) Optional "Initial Beads Issues" (proposed or commands, depending on approval)
+4) Optional "Initial Work Items" (proposed list or commands, depending on approval and tracker)
 
 ---
 

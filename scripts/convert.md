@@ -36,7 +36,7 @@ Check what's already in place:
 Also infer from what already exists in `.claude/`:
 - Has only claude.md + prd.md → likely Starter-level
 - Has security.md, workflow.md, standards → at least Builder
-- Has sbom.md, bead-templates, multi-agent config → Scale
+- Has sbom.md, work-item-templates, multi-agent config → Scale
 
 #### 0c: Recommend and Confirm
 
@@ -138,7 +138,7 @@ If beads is not installed, tell the user:
 > npm install -g beads-ts
 > ```
 >
-> If you prefer a different tracker (GitHub Issues, Linear, etc.), you can skip beads. The templates and commands still work — just ignore the `bd` commands in the workflow.
+> If you don't want a formal tracker, choose `none` at the prompt. The templates and commands still work — `bd` commands are skipped, work is tracked via `handoff.yaml` `next_steps` and commit messages.
 
 Skip for Starter tier.
 

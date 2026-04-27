@@ -11,6 +11,14 @@ color: blue
 
 Purpose: Evaluate the current technical implementation and identify gaps, concerns, or improvement opportunities.
 
+> **Terminology for this project:**
+> <!-- tracker:beads -->
+> "Work item" / "item" / "issue" throughout this file refers to a **bead** — managed via the beads (`bd`) CLI.
+> <!-- /tracker:beads -->
+> <!-- tracker:none -->
+> "Work item" / "item" / "issue" throughout this file refers to a tracked unit of work recorded in `handoff.yaml` `next_steps` (no formal tracker is configured).
+> <!-- /tracker:none -->
+
 > Use this agent to assess architecture health, find tech debt, validate patterns, and ensure the codebase is well-positioned for future work.
 
 ---
@@ -88,6 +96,27 @@ cat backend/requirements.txt 2>/dev/null || cat backend/pyproject.toml 2>/dev/nu
 # Check for outdated patterns
 rg -l "deprecated|legacy" backend/
 ```
+
+### Review Tracker History for Prior Tech Concerns
+
+<!-- tracker:beads -->
+```bash
+# Find prior tech-debt and security work to avoid duplicating findings
+bd list --label "tech-debt" 2>/dev/null
+bd list --label "security" 2>/dev/null
+bd list --status closed --label "tech-debt" 2>/dev/null   # what was already addressed
+```
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+```bash
+# Find prior tech-debt / security mentions in handoff.yaml
+grep -n -i "tech-debt\|tech debt\|security\|TODO\|FIXME\|refactor" handoff.yaml
+yq '.entries[]' handoff.yaml | grep -B2 -A4 -i "tech-debt\|security"
+yq '.next_steps' handoff.yaml | grep -i "tech-debt\|security"
+```
+
+Read the most recent `entries[]` for `actions:` / `outcomes:` describing earlier reviews, refactors, or security fixes — these reveal which findings were already addressed (do not re-file them) and which were deferred (escalate them).
+<!-- /tracker:none -->
 
 ---
 
@@ -189,10 +218,24 @@ rg -l "deprecated|legacy" backend/
 ### Long-term (Backlog)
 1. [Action item]
 
-## Suggested Beads Issues
+## Suggested Work Items
+
+<!-- tracker:beads -->
 ```bash
 bd create "[Issue title]" --type [bug/task/chore] -p [priority] -l "tech-debt"
 ```
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+Recommend appending these entries to `handoff.yaml` `next_steps` (Coordination/Scribe will perform the actual write — this agent does not write):
+
+```yaml
+next_steps:
+  - "[Issue title] (bug, P1) [tech-debt] — <file:line>: <one-line problem + recommendation>"
+  - "[Issue title] (chore, P2) [tech-debt] — <file:line>: <one-line problem + recommendation>"
+```
+
+Use the same priority ladder (P0–P4) and label vocabulary (`tech-debt`, `security`, `testing`, etc.) as the rest of the project. Most-urgent items first.
+<!-- /tracker:none -->
 
 ---
 
@@ -205,3 +248,4 @@ bd create "[Issue title]" --type [bug/task/chore] -p [priority] -l "tech-debt"
 - Distinguish between "must fix" and "nice to have"
 - Consider project phase (MVP vs mature product)
 - Don't flag working code just because it could be "cleaner"
+- Cross-check tracker history before filing — don't duplicate items that were already addressed or deferred with reason

@@ -10,61 +10,97 @@ Templates are organized by project complexity. Each tier is a self-contained `.c
 
 Demo, prototype, script, hackathon, learning exercise. Just you, lives days to weeks. If it breaks you restart.
 
-**4 files:** claude.md, prd.md, infra.md, changelog.md
+**5 entries:** `claude.md`, `prd.md`, `infra.md`, `changelog.md`, `commands/`
 
-No beads, no rules, no security overhead. Get out of the way and let me build.
+Plain markdown changelog (Keep-a-Changelog format). No beads, no rules, no agents, no hooks. Just enough structure to keep sessions coherent.
 
 ### 2-builder — "I'm shipping something"
 
 Internal tool, MVP, side project with real users. Small team (1-5), lives weeks to months. If it breaks someone notices.
 
-**8 files:** claude.md, prd.md, infra.md, security.md, tests.md, changelog.md, rules/workflow.md, rules/standards.md
+**12 entries:** `claude.md`, `prd.md`, `infra.md`, `security.md`, `tests.md`, `changelog.yaml`, `handoff.yaml`, `starter-permissions.json`, `commands/`, `rules/` (workflow.md, standards.md, pull-requests.md), `agents/` (herald, navigator.md, quartermaster, scribe), `skills/` (herald, quartermaster, scribe)
 
-Adds beads for issue tracking, coding standards to prevent AI drift, security basics, and a development workflow. Keeps sessions consistent without bureaucracy.
+Adds beads tracking (or `none` for no formal tracker), coding standards to prevent AI drift, security/tests scaffolding, structured handoff between sessions, and four agent systems for planning/architecture/UX work.
 
 ### 3-scale — "I'm running something"
 
-Production app, enterprise system, SaaS. Multiple contributors, lives months to years. If it breaks users are affected and money/trust is at stake.
+Production app, multi-month codebase, multiple contributors. Lives months to years. If it breaks users are affected and money/trust is at stake.
 
-**11 files:** Everything in Builder plus sbom.md, starter-permissions.json, rules/bead-templates.md
+**Adds to builder:** `architecture.md`, `backend.md`, `frontend.md`, `data-model.md`, `hooks/` (session-start.sh, token-tracking.sh), `agents/navigator/` specialist subagents (maintenance, recon, survey), `rules/work-item-templates.md` (~1100-line cynefin/sizing/readiness framework, tracker-agnostic), `rules/development-standards.md` (CORRECT/WRONG patterns scaffold), modular workflow files (`workflow-planning.md`, `workflow-execution.md`, `workflow-session.md`, `workflow-agents.md`).
 
-Adds supply chain tracking, formal issue templates with sizing and readiness gates, pre-approved permissions, and multi-agent coordination.
+Adds split context files for large codebases, hooks for session lifecycle, navigator subagents for token-efficient session starts, formal issue templates with cynefin classification (clear/complicated/complex/chaotic/disorder), and modular workflow rules organized by lifecycle phase.
 
-## Quick Reference
+## Decision Tree
 
-| File | Starter | Builder | Scale | Purpose |
-|------|:-------:|:-------:|:-----:|---------|
-| claude.md | x | x | x | Master context — scoped per tier |
-| prd.md | x | x | x | What we're building and why |
-| infra.md | x | x | x | Language, framework, how to run |
-| changelog.md | x | x | x | Version history |
-| security.md | | x | x | Auth, secrets, data sensitivity |
-| tests.md | | x | x | Testing strategy and frameworks |
-| sbom.md | | | x | Approved technologies and versions |
-| starter-permissions.json | | | x | Pre-approved Claude Code permissions |
-| rules/workflow.md | | x | x | Dev workflow with beads integration |
-| rules/standards.md | | x | x | Coding constraints (contract format) |
-| rules/bead-templates.md | | | x | Issue templates, sizing, readiness gates |
+1. **Will this code outlive the week?** No → tier 1. Yes → continue.
+2. **Will I come back with multiple sessions?** No → tier 1. Yes → tier 2 or higher.
+3. **Do I want hooks, navigator subagents, modular workflow rules, cynefin classification?** No → tier 2. Yes → tier 3.
 
-## Tier-Specific Variations
+The 1→2→3 axis is **size/seriousness** — how big and long-lived is this project?
 
-Most files are identical across tiers — they're simply present or absent. Only these files have tier-specific content:
+## Extensions
 
-| File | What changes |
-|------|-------------|
-| **claude.md** | References only the files present in that tier |
-| **prd.md** | Starter uses a simplified format; Builder/Scale use full user stories |
-| **changelog.md** | Starter omits beads integration; Builder/Scale include issue logging |
-| **rules/workflow.md** | Builder has base workflow; Scale adds multi-agent coordination + Playwright testing |
+Extensions are **opt-in modules** that layer additional capability on top of a chosen tier. They represent a *philosophy fork* (do you want this?), not a complexity step.
+
+### `extensions/metrics`
+
+**Adds to tier 3:** Per-segment effort tracking, phase-aware token measurement, cynefin-tagged metrics collection in `.claude/metrics.jsonl`, orphan detection, multi-bead coordinate-phase tracking. Replaces tier 3's basic `token-tracking.sh` with the 871-line phase-aware version and adds `schemas/metrics.schema.json`.
+
+**Pick this if** you want measurable data on your own development patterns: how long features actually take, which cynefin domains correlate with overruns, where token burn concentrates by phase. Useful on long-term codebases where the data compounds.
+
+**Skip this if** you'd rather not standardize on the cynefin/phase taxonomy or you don't need empirical effort metrics.
+
+When the metrics extension is enabled, `<!-- metrics:on -->...<!-- /metrics:on -->` blocks already present in tier 3 files are preserved (their content stays in your project's claude.md, gogogo.md, leroy.md, wrapup.md, workflow-execution.md, workflow-session.md). Without the extension, those blocks are stripped during bootstrap.
+
+See `extensions/metrics/README.md` for details on data collected, queries, and enable/disable instructions.
 
 ## Usage
 
 ```bash
-# Copy your tier's templates to a new project
-cp -r templates/2-builder/* my-project/.claude/
+# Bootstrap a new project
+scripts/bootstrap.sh --tier=2
 
-# Or use /bootstrap to do it interactively
+# Bootstrap with the metrics extension layered on top of tier 3
+scripts/bootstrap.sh --tier=3 --with-metrics
+
+# Convert an existing project to a different tier (preserves your edits)
+scripts/convert.sh --to-tier=3
+
+# Add the metrics extension to an existing tier 3 project
+scripts/convert.sh --add-extension=metrics
 ```
+
+You can also copy the directory directly: `cp -r templates/2-builder/* my-project/.claude/` — but `bootstrap.sh` is preferred because it processes `<!-- tracker:* -->` and `<!-- metrics:* -->` conditional blocks based on your choices.
+
+## Tier File Reference
+
+| Path | 1-starter | 2-builder | 3-scale |
+|------|:-------:|:-------:|:-----:|
+| `claude.md` | x | x | x |
+| `prd.md` | x | x | x |
+| `infra.md` | x | x | x |
+| `changelog.md` (MD format) | x | | |
+| `changelog.yaml` (structured) | | x | x |
+| `handoff.yaml` | | x | x |
+| `security.md` | | x | x |
+| `tests.md` | | x | x |
+| `architecture.md` | | | x |
+| `backend.md` | | | x |
+| `frontend.md` | | | x |
+| `data-model.md` | | | x |
+| `starter-permissions.json` | | x | x |
+| `commands/` | x | x | x |
+| `rules/workflow.md` | | x | (index) |
+| `rules/workflow-{planning,execution,session,agents}.md` | | | x |
+| `rules/standards.md` | | x | x |
+| `rules/pull-requests.md` | | x | x |
+| `rules/work-item-templates.md` | | | x |
+| `rules/development-standards.md` | | | x |
+| `agents/{herald,quartermaster,scribe}/` | | x | x |
+| `agents/navigator.md` | | x | x |
+| `agents/navigator/` (subagent specialists) | | | x |
+| `hooks/` | | | x |
+| `skills/` | | x | x |
 
 ## 0-legacy
 

@@ -67,7 +67,7 @@ I've added these stories to the PRD. Want me to create beads for tracking?
 
 On confirmation:
 - `bd create "Implement [feature shortname]: [brief title]" --type feature` for each story
-- Add acceptance criteria as a comment: `bd comment <id> "AC: [criteria]"`
+- Add acceptance criteria as a comment: `bd comments add <id> "AC: [criteria]"`
 
 ### 6. Suggest Quartermaster Review
 

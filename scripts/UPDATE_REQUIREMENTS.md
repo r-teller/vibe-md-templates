@@ -17,7 +17,7 @@ Update kit-managed files in an existing Claude Code project when the upstream vi
 | Category | Examples | On update | On add |
 |----------|---------|-----------|--------|
 | **Kit-managed dirs** | commands/, agents/, skills/, hooks/ | Overwrite (merge project customizations) | Add |
-| **Kit-managed rules** | workflow.md, pull-requests.md, bead-templates.md | Overwrite | Add |
+| **Kit-managed rules** | workflow.md, pull-requests.md, work-item-templates.md | Overwrite | Add |
 | **User-managed rules** | standards.md, development-standards.md | Never overwrite | Seed if missing |
 | **Content files** | architecture.md, prd.md, security.md, tests.md, backend.md, frontend.md, data-model.md, changelog.yaml, handoff.yaml, settings.local.json | Never touch | N/A |
 | **claude.md** | claude.md | Merge new sections only | N/A |
@@ -47,7 +47,7 @@ update.sh [options]
 Options:
   --target <path>             Project directory (default: cwd)
   --tier <starter|builder|scale>  Override auto-detection
-  --tracker <beads|github|none>   Override auto-detection
+  --tracker <beads|none>          Override auto-detection
   --dry-run                   Generate plan file + LLM summary (no modifications)
   --use-plan <file>           Use saved plan for --detail, --apply, --exclude, or full apply
   --detail <hash,...>         Explain specific changes via LLM (requires --use-plan)
@@ -62,7 +62,7 @@ Options:
 
 **Shell does:**
 1. Detect tier from project files (architecture.md → Scale, security.md/agents → Builder, prd.md → Starter)
-2. Detect tracker from project files (.beads/ or bead-templates.md → beads, workflow.md content → github, else → none)
+2. Detect tracker from project files (.beads/ exists → beads; workflow.md contains `bd` commands → beads; else → none)
 3. Stage templates to temp dir, strip tracker blocks for detected tracker
 4. Diff each kit-managed file: project version vs staged template
 5. Detect orphans: files in project's kit dirs not in template
@@ -135,10 +135,10 @@ Both modify the plan fed to the filter step, then fall through to normal apply.
 
 ## Tracker Stripping
 
-Template files use `<!-- tracker:beads/github/none -->` markers. During staging:
+Template files use `<!-- tracker:beads/none -->` markers. During staging:
 1. Copy all template files to a temp directory
 2. Run awk to keep only the detected tracker's content, strip markers and other variants
-3. Remove bead-templates.md entirely for non-beads trackers
+3. Remove work-item-templates.md entirely for non-beads trackers
 4. All subsequent operations (diff, apply) use the stripped staging versions
 
 Portable awk (no gawk extensions):
@@ -166,8 +166,7 @@ printing { print }
 
 | Signal | Tracker |
 |--------|---------|
-| `.claude/rules/bead-templates.md` or `.beads/` exists | beads |
-| `rules/workflow.md` contains "GitHub Issues" | github-issues |
+| `.claude/rules/work-item-templates.md` or `.beads/` exists | beads |
 | Otherwise | none |
 
 ## Error Handling

@@ -13,7 +13,9 @@
       "Bash(head:*)",
       "Bash(git add:*)",
       "Bash(gh pr create:*)",
-      "Bash(gh pr close:*)"
+      "Bash(gh pr close:*)",
+      "Bash(sed -n '/### Task 3b: Validate Beads/,/^### Task/p' /opt/git/ihaz_cloud/mission-control/.claude/commands/wrapup.md)",
+      "Bash(sed -n '/### Task 3b: Validate Beads/,/^### Task/p' /opt/git/personal/vibe-md-templates/templates/3-scale/commands/wrapup.md)"
     ],
     "deny": [],
     "ask": []

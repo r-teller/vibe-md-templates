@@ -70,7 +70,7 @@ Any `.md` file in `.claude/rules/` is auto-loaded by Claude Code into every conv
    - Enforceable (can be checked by a linter, test, or code review)
    - Justified (explains why, not just what)
 
-**Existing rules:** `workflow.md` (process), `standards.md` (coding constraints), `pull-requests.md` (PR format), `bead-templates.md` (issue quality, Scale only).
+**Existing rules:** `workflow.md` (process index), `workflow-{planning,execution,session,agents}.md` (Scale only), `standards.md` (coding constraints), `development-standards.md` (Scale only — CORRECT/WRONG patterns), `pull-requests.md` (PR format), `work-item-templates.md` (Scale only — work item templates, cynefin, sizing, readiness).
 
 ---
 

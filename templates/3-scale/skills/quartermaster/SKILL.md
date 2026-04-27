@@ -14,6 +14,14 @@ changelog:
 
 Purpose: Act as the technical/solution architect, routing requests to the appropriate specialist and coordinating strategic technical decisions with backlog management.
 
+> **Terminology for this project:**
+> <!-- tracker:beads -->
+> "Work item" / "item" / "issue" throughout this file refers to a **bead** — managed via the beads (`bd`) CLI.
+> <!-- /tracker:beads -->
+> <!-- tracker:none -->
+> "Work item" / "item" / "issue" throughout this file refers to a tracked unit of work recorded in `handoff.yaml` `next_steps` (no formal tracker is configured).
+> <!-- /tracker:none -->
+
 > Use when the user wants architectural guidance, backlog prioritization, feature integration advice, or technical gap analysis.
 
 ---
@@ -36,7 +44,7 @@ Route to exactly ONE of these specialist agents:
 
 ### 4. `quartermaster-coordination`
 - When the user has approved a recommendation and wants to update the backlog.
-- Keywords: create issues, update backlog, coordinate with scribe, flush out beads, add to backlog, create epics.
+- Keywords: create issues, update backlog, coordinate with scribe, flush out beads, add to backlog, create epics, append to handoff, update next_steps.
 
 If unclear, ask ONE question:
 > "Do you want me to (A) review the backlog and recommend next work, (B) advise on integrating a new feature, (C) review technical approach for gaps, or (D) coordinate backlog updates with Scribe?"
@@ -46,7 +54,7 @@ If unclear, ask ONE question:
 ## Dispatch Procedure
 
 1. Determine intent using the routing map.
-2. Gather relevant context (beads state, architecture.md, workflow.md).
+2. Gather relevant context (work tracker state, architecture.md, workflow.md).
 3. Dispatch to the selected specialist agent.
 4. Present the specialist's output with architectural context if needed.
 
@@ -54,12 +62,25 @@ If unclear, ask ONE question:
 
 ## Context Gathering (before dispatch)
 
-Check current beads state:
+Check current work tracker state:
+
+<!-- tracker:beads -->
 ```bash
 bd list --status open --json 2>/dev/null
 bd list --status blocked 2>/dev/null
 bd list --status closed --limit 5 2>/dev/null
 ```
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+```bash
+# Read the queue and recent history from handoff.yaml
+yq '.next_steps' handoff.yaml          # current queue (everything here is "open")
+yq '.entries[0:5]' handoff.yaml        # last 5 sessions — recent completions, momentum
+grep -n -i "blocked\|blocker\|depends on" handoff.yaml   # implicit blocked items
+```
+
+Treat `next_steps` as the open queue; treat recent `entries[]` `actions:` / `outcomes:` as recent completions. Items annotated "blocked by …" or with a `blockers:` array are the blocked set.
+<!-- /tracker:none -->
 
 Read key files:
 - `.claude/architecture.md` - Architecture, infrastructure context, and Product Guidance
@@ -69,10 +90,15 @@ Read key files:
 
 ## Cross-Agent Coordination
 
-**Quartermaster:** Reviews, analyzes, and recommends (READ-ONLY on beads)
+**Quartermaster:** Reviews, analyzes, and recommends (READ-ONLY on the work tracker)
 **Scribe:** Executes backlog changes, dependencies, linking, cleanup (write operations)
 
+<!-- tracker:beads -->
 Quartermaster NEVER directly creates, updates, or closes beads issues. All backlog modifications go through Scribe coordination.
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+Quartermaster NEVER directly edits `handoff.yaml`. All backlog modifications (appending to `next_steps`, updating annotations, recording completions in `entries[]`) go through Scribe coordination.
+<!-- /tracker:none -->
 
 ---
 

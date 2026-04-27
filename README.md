@@ -103,7 +103,7 @@ Skills and agents live inside the tier directory and are copied to your project 
 
 - **workflow.md** -- Development workflow with beads integration and session conventions.
 - **standards.md** -- Coding constraints as contracts to prevent AI drift.
-- **bead-templates.md** (Scale only) -- Formal issue templates with sizing, stub workflow, and readiness gates.
+- **work-item-templates.md** (Scale only) -- Formal work item templates with cynefin classification, sizing, stub workflow, and readiness gates. Tracker-aware (beads or none).
 
 ---
 

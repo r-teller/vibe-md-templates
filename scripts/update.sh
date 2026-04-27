@@ -110,9 +110,8 @@ while [ $# -gt 0 ]; do
         --tracker)
             case "$2" in
                 beads)  TRACKER="beads" ;;
-                github) TRACKER="github-issues" ;;
                 none)   TRACKER="none" ;;
-                *) fail "Invalid tracker: $2. Use beads, github, or none." ;;
+                *) fail "Invalid tracker: $2. Use beads or none." ;;
             esac ; shift 2 ;;
         --target)      TARGET_DIR="$2" ; shift 2 ;;
         --dry-run)     DRY_RUN=true ; shift ;;
@@ -288,9 +287,8 @@ if [ "$INTERACTIVE" = true ]; then
 
     # Map tracker
     case "$PLAN_TRACKER" in
-        github-issues) I_TRACKER_KEY="github" ;;
-        none)          I_TRACKER_KEY="none" ;;
-        *)             I_TRACKER_KEY="beads" ;;
+        none) I_TRACKER_KEY="none" ;;
+        *)    I_TRACKER_KEY="beads" ;;
     esac
 
     # Stage templates (same as dry-run does)
@@ -307,7 +305,7 @@ if [ "$INTERACTIVE" = true ]; then
         grep -q '<!-- tracker:' "$f" 2>/dev/null && strip_tracker_blocks "$f" "$I_TRACKER_KEY"
     done < <(find "$STAGING_DIR" \( -name "*.md" -o -name "*.yaml" \) 2>/dev/null)
 
-    [ "$I_TRACKER_KEY" != "beads" ] && rm -f "$STAGING_DIR/rules/bead-templates.md"
+    # work-item-templates.md is now tracker-agnostic (conditional blocks already stripped above)
 
     ok "Templates staged"
 
@@ -379,32 +377,50 @@ if [ "$INTERACTIVE" = true ]; then
         OUTPUT=$(echo "$AP" | claude -p "${CLAUDE_IARGS[@]}" 2>&1)
         echo "$OUTPUT" | render_md
 
-        # Question loop — if Claude asks a direct question (not code containing ?)
-        # Only trigger if the last line ends with ? and doesn't start with DONE
-        while echo "$OUTPUT" | tail -1 | grep -v '^DONE' | grep -q '[a-zA-Z].*?$'; do
-            echo ""
-            printf "%b" "  ${CYAN}Claude asked a question. Your response (or 'skip'): ${NC}"
-            read -r user_response < /dev/tty
-
-            if [ "$user_response" = "skip" ] || [ -z "$user_response" ]; then
-                printf "%b\n" "  ${DIM}Skipping question — Claude will use defaults${NC}"
-                OUTPUT=$(echo "Use your best judgment. Proceed and finish. Start final line with DONE:" | claude -p --continue "${CLAUDE_IARGS[@]}" 2>&1)
-            else
-                OUTPUT=$(echo "$user_response" | claude -p --continue "${CLAUDE_IARGS[@]}" 2>&1)
+        # Question/continuation loop
+        # Check if Claude asked a question (? in last 5 lines) or didn't complete (no DONE)
+        MAX_ROUNDS=3
+        ROUND=0
+        while [ "$ROUND" -lt "$MAX_ROUNDS" ]; do
+            # Check if Claude is done
+            if echo "$OUTPUT" | grep -qi "^DONE\|^done:"; then
+                break
             fi
-            echo "$OUTPUT" | render_md
+
+            # Check if Claude asked a question or needs permission
+            HAS_QUESTION=$(echo "$OUTPUT" | tail -5 | grep -c '[a-zA-Z].*?' || true)
+            HAS_PERMISSION=$(echo "$OUTPUT" | grep -ci 'permission\|approve\|grant\|would you like' || true)
+
+            if [ "$HAS_QUESTION" -gt 0 ] || [ "$HAS_PERMISSION" -gt 0 ]; then
+                echo ""
+                printf "%b" "  ${CYAN}Claude needs input. Your response (or 'skip' to let Claude decide): ${NC}"
+                read -r user_response < /dev/tty
+
+                if [ "$user_response" = "skip" ] || [ -z "$user_response" ]; then
+                    printf "%b\n" "  ${DIM}Proceeding with defaults${NC}"
+                    OUTPUT=$(echo "Proceed with your best judgment. Use Write tool or Bash. Start final line with DONE:" | claude -p --continue "${CLAUDE_IARGS[@]}" 2>&1)
+                else
+                    OUTPUT=$(echo "$user_response" | claude -p --continue "${CLAUDE_IARGS[@]}" 2>&1)
+                fi
+                echo "$OUTPUT" | render_md
+            else
+                # No question, no DONE — Claude may have just explained without acting
+                # Give it one more push
+                OUTPUT=$(echo "Now apply the changes. Use Write tool or Bash. Start final line with DONE:" | claude -p --continue "${CLAUDE_IARGS[@]}" 2>&1)
+                echo "$OUTPUT" | render_md
+            fi
+            ROUND=$((ROUND + 1))
         done
 
         APPLY_END=$(date +%s)
         APPLY_SECS=$((APPLY_END - APPLY_START))
 
         echo ""
-        if echo "$OUTPUT" | grep -q "^DONE:"; then
-            printf "%b\n" "  ${GREEN}✓ $(echo "$OUTPUT" | grep "^DONE:" | sed 's/^DONE: *//')${NC} ${DIM}(${APPLY_SECS}s)${NC}"
-        elif echo "$OUTPUT" | grep -qi "done"; then
-            printf "%b\n" "  ${GREEN}✓ Applied${NC} ${DIM}(${APPLY_SECS}s)${NC}"
+        if echo "$OUTPUT" | grep -qi "^DONE\|^done:"; then
+            DONE_LINE=$(echo "$OUTPUT" | grep -i "^DONE" | tail -1 | sed 's/^[Dd][Oo][Nn][Ee]:* *//')
+            printf "%b\n" "  ${GREEN}✓ ${DONE_LINE:-Applied}${NC} ${DIM}(${APPLY_SECS}s)${NC}"
         else
-            printf "%b\n" "  ${YELLOW}⚠ Claude finished but didn't confirm DONE — verify the change${NC} ${DIM}(${APPLY_SECS}s)${NC}"
+            printf "%b\n" "  ${YELLOW}⚠ Claude didn't confirm completion after $MAX_ROUNDS rounds — verify manually${NC} ${DIM}(${APPLY_SECS}s)${NC}"
         fi
     }
 
@@ -496,7 +512,11 @@ if [ "$INTERACTIVE" = true ]; then
         printf "%b\n" "${DIM}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 
         while true; do
-            printf "%b " "[${GREEN}a${NC}]llow  [${RED}d${NC}]eny  [${DIM}s${NC}]kip  [${CYAN}c${NC}]ustom  di[${YELLOW}f${NC}]f  [${YELLOW}e${NC}]xpand  [q]uit"
+            if [ "$ACTION" = "orphan" ]; then
+                printf "%b " "[${GREEN}a${NC}]llow ${DIM}(delete)${NC}  [${RED}d${NC}]eny ${DIM}(keep)${NC}  [${DIM}s${NC}]kip  [${CYAN}c${NC}]ustom  di[${YELLOW}f${NC}]f  [${YELLOW}e${NC}]xpand  [q]uit"
+            else
+                printf "%b " "[${GREEN}a${NC}]llow  [${RED}d${NC}]eny  [${DIM}s${NC}]kip  [${CYAN}c${NC}]ustom  di[${YELLOW}f${NC}]f  [${YELLOW}e${NC}]xpand  [q]uit"
+            fi
             read -r -n 1 choice < /dev/tty
             echo ""
 
@@ -510,8 +530,17 @@ if [ "$INTERACTIVE" = true ]; then
                         mkdir -p "$(dirname "$DEST_FILE")"
                         cp "$SRC_FILE" "$DEST_FILE"
                         printf "%b\n" "  ${GREEN}✓ Copied from template${NC} ${DIM}(0s)${NC}"
+                    elif [ "$ACTION" = "orphan" ]; then
+                        # Orphan allow = delete the file
+                        ORPHAN_FILE="$PLAN_TARGET/.claude/$FILE_REL"
+                        if [ -f "$ORPHAN_FILE" ]; then
+                            rm "$ORPHAN_FILE"
+                            printf "%b\n" "  ${GREEN}✓ Deleted${NC} ${DIM}(0s)${NC}"
+                        else
+                            printf "%b\n" "  ${DIM}File already removed${NC}"
+                        fi
                     else
-                        # Merge/orphan — needs LLM
+                        # Merge — needs LLM
                         apply_one "$HASH" "$ACTION" "$FILE_REL" ""
                     fi
                     set_status "$HASH" "applied"
@@ -641,9 +670,12 @@ if [ -z "$TIER" ]; then
 fi
 
 # Detect tracker
+# Note: rules/work-item-templates.md (and legacy rules/bead-templates.md) are
+# tracker-agnostic — their presence indicates 3-scale tier, not the tracker.
+# Use .beads/ directory or workflow.md content as the authoritative tracker signal.
 if [ -z "$TRACKER" ]; then
-    if   [ -f "$TARGET_DIR/.claude/rules/bead-templates.md" ] || [ -d "$TARGET_DIR/.beads" ]; then TRACKER="beads"
-    elif [ -f "$TARGET_DIR/.claude/rules/workflow.md" ] && grep -q "GitHub Issues" "$TARGET_DIR/.claude/rules/workflow.md" 2>/dev/null; then TRACKER="github-issues"
+    if   [ -d "$TARGET_DIR/.beads" ]; then TRACKER="beads"
+    elif [ -f "$TARGET_DIR/.claude/rules/workflow.md" ] && grep -q "^bd \|\`bd " "$TARGET_DIR/.claude/rules/workflow.md" 2>/dev/null; then TRACKER="beads"
     else TRACKER="none"
     fi
     info "Detected tracker: $TRACKER"
@@ -653,9 +685,8 @@ TEMPLATE_DIR="$REPO_DIR/templates/$TIER"
 [ -d "$TEMPLATE_DIR" ] || fail "Template directory not found: $TEMPLATE_DIR"
 
 case "$TRACKER" in
-    github-issues) TRACKER_KEY="github" ;;
-    none)          TRACKER_KEY="none" ;;
-    *)             TRACKER_KEY="beads" ;;
+    none) TRACKER_KEY="none" ;;
+    *)    TRACKER_KEY="beads" ;;
 esac
 
 KIT_VERSION=$(git -C "$REPO_DIR" describe --tags --always 2>/dev/null || echo "unknown")
@@ -677,7 +708,7 @@ while IFS= read -r f; do
     grep -q '<!-- tracker:' "$f" 2>/dev/null && strip_tracker_blocks "$f" "$TRACKER_KEY"
 done < <(find "$STAGING_DIR" \( -name "*.md" -o -name "*.yaml" \) 2>/dev/null)
 
-[ "$TRACKER_KEY" != "beads" ] && rm -f "$STAGING_DIR/rules/bead-templates.md"
+# work-item-templates.md is now tracker-agnostic (conditional blocks already stripped above)
 
 ok "Templates staged (tracker: $TRACKER)"
 
@@ -690,7 +721,7 @@ declare -a M_HASH=() M_ACTION=() M_REL=() M_LINES=() M_DIFF=()
 UNCHANGED=0
 
 KIT_DIRS="commands agents skills hooks"
-KIT_RULES="workflow.md pull-requests.md bead-templates.md"
+KIT_RULES="workflow.md workflow-planning.md workflow-execution.md workflow-session.md workflow-agents.md pull-requests.md work-item-templates.md"
 USER_RULES="standards.md development-standards.md"
 
 record() {
@@ -1138,7 +1169,7 @@ P="$P Staged templates: $STAGING_DIR"
 [ -n "$USE_PLAN" ] && P="$P A plan was previously reviewed by the user."
 P="$P"
 P="$P FILE CATEGORIES:"
-P="$P 1. KIT-MANAGED (commands/, agents/, skills/, hooks/, rules/workflow.md, rules/pull-requests.md, rules/bead-templates.md, .github/PULL_REQUEST_TEMPLATE.md): Update from staged templates."
+P="$P 1. KIT-MANAGED (commands/, agents/, skills/, hooks/, rules/workflow.md, rules/workflow-{planning,execution,session,agents}.md, rules/pull-requests.md, rules/work-item-templates.md, .github/PULL_REQUEST_TEMPLATE.md): Update from staged templates."
 P="$P 2. USER-MANAGED (rules/standards.md, rules/development-standards.md, enhancements.md): NEVER modify."
 P="$P 3. CONTENT (architecture.md, prd.md, infra.md, backend.md, frontend.md, data-model.md, security.md, tests.md, changelog.yaml, handoff.yaml, settings.local.json): NEVER modify."
 P="$P 4. claude.md: MERGE new sections only. Preserve all existing content."
@@ -1163,7 +1194,7 @@ P="$P 4. For .github/PULL_REQUEST_TEMPLATE.md: copy to project root."
 P="$P 5. Summarize: what was updated, added, merged, what customizations were preserved."
 P="$P 6. After applying all changes:"
 P="$P    a. Create a bead for the update: bd create 'Update kit files to $KIT_VERSION' --type chore"
-P="$P    b. Add a comment with the summary: bd comment <id> 'Updated N files, added N, merged claude.md. Kit version: $KIT_VERSION'"
+P="$P    b. Add a comment with the summary: bd comments add <id> 'Updated N files, added N, merged claude.md. Kit version: $KIT_VERSION'"
 P="$P    c. Close it: bd close <id>"
 P="$P    d. Stage and commit all changes: git add .claude/ .github/ && git commit -m 'chore: update kit files to $KIT_VERSION'"
 P="$P    e. Tell the user to run /wrapup to push, update changelog, and write the handoff."

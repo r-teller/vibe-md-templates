@@ -83,7 +83,7 @@ Claude reads your project's stack (architecture.md, settings.local.json) and ada
 | Category | Files | Behavior |
 |----------|-------|----------|
 | **Kit infrastructure** | commands/, agents/, skills/, hooks/ | Updated from templates. Project customizations merged in. |
-| **Kit rules** | workflow.md, pull-requests.md, bead-templates.md | Updated from templates. |
+| **Kit rules** | workflow.md, pull-requests.md, work-item-templates.md | Updated from templates. |
 | **User rules** | standards.md, development-standards.md | Seeded if missing. Never overwritten. |
 | **Content** | architecture.md, prd.md, security.md, tests.md, etc. | Never touched. |
 | **claude.md** | claude.md | New sections merged. Existing content preserved. |

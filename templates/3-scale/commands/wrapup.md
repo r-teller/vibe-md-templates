@@ -1,9 +1,10 @@
 ---
 description: Full session wrapup — verify, commit, update work items, handoff with progress, retro
 tier: scale
-version: 2.0.0
+version: 2.1.0
 created: 2026-03-21
 changelog:
+  - 2.1.0 (2026-04-25): Wrap token-tracking flush in metrics:on blocks; upgrade to status-check + jq metrics.jsonl flush
   - 2.0.0 (2026-03-21): Full rewrite — TaskCreate enforcement, beads validation, token tracking, context doc checklist
   - 1.1.0 (2026-03-21): Add tracker-conditional blocks, env health check updates
   - 1.0.0 (2026-03-21): Initial tiered version
@@ -31,12 +32,8 @@ If a plan was created during this session, ensure it's saved to `.archive/plans/
   - Example: `feature/work-20260321-auth-flow` → `.archive/plans/auth-flow.md`
 <!-- tracker:beads -->
 - Ensure all work items from the plan exist as beads
-- Add plan context as comments on relevant beads: `bd comment <id> "Plan context: <summary>"`
+- Add plan context as comments on relevant beads: `bd comments add <id> "Plan context: <summary>"`
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-- Ensure all work items from the plan exist as GitHub Issues
-- Add plan context as comments on relevant issues
-<!-- /tracker:github -->
 <!-- tracker:none -->
 - Note any remaining work items for the handoff
 <!-- /tracker:none -->
@@ -68,15 +65,15 @@ Update issue tracking for work completed this session:
 - **Close completed:** `bd close <id>` for finished work
 - **Update in-progress:** `bd update <id> --status in_progress` for partial work
 - **Create follow-ups:** `bd create "<title>"` for discovered work items
-- **Add comments:** `bd comment <id> "<note>"` with implementation details or decisions made
-- **Validate effort forecasts:** `bd comment <id> "Effort: forecast=N actual=N"` — compare estimated vs actual
+- **Add comments:** `bd comments add <id> "<note>"` with implementation details or decisions made
+- **Validate effort forecasts:** `bd comments add <id> "Effort: forecast=N actual=N"` — compare estimated vs actual
 - **If no beads changed:** mark completed with "No beads to update"
 
 ### Task 3b: Validate Beads
 
 For each bead created or touched this session, run the readiness checklist:
 - [ ] `bd lint <id>` — no warnings (acceptance criteria, required sections)
-- [ ] Effort Forecast section present in description or comments
+- [ ] **Effort Forecast: per-phase breakdown** present (plan/implement/test minimum + Total + Confidence) per `work-item-templates.md` Effort Forecast contract — single-number forecasts must be revised before the item can reach `triage:ready`
 - [ ] Priority assigned
 - [ ] Epic parent assigned (or justified as standalone)
 - [ ] Dependencies set if sequencing matters
@@ -87,35 +84,70 @@ Then:
 - Run `bd epic status` to verify epic health after assignments
 - **If no beads created or touched:** mark completed with "No beads to validate"
 
+<!-- metrics:on -->
 ### Task 3c: Finalize Token Tracking
 
 Review `.claude/tmp/{session_id}.json` and finalize token data:
 
-1. **Stop active tracking** for any `worked_beads` entries with `stopped: null`:
-   `.claude/hooks/token-tracking.sh stop <segment_id> <transcript> --json`
-2. **Set stopped timestamps** on all open entries
-3. **Add effort comments** to any beads missing them via `bd comment`
-4. Record the token output in the handoff.yaml entry under `token_usage`
-5. **Delete** `.claude/tmp/{session_id}.json` after data is captured
+1. **Check tracking status** for each unique `bead_id` in `worked_beads`:
+   `.claude/hooks/token-tracking.sh status --bead <bead-id> --json`
+2. **If `active_phase` is null** — properly stopped. Proceed to step 4.
+3. **If `active_phase` is not null** — orphan. Run:
+   `.claude/hooks/token-tracking.sh stop --bead <bead-id> --json`
+   Mark all segments from this stop as `orphaned: true` in metrics.jsonl. Warn in wrapup report.
+4. **Set stopped timestamps** on all open `worked_beads` entries.
+5. **Add effort comments** to any beads missing them via `bd comments add`.
+6. **Append to `.claude/metrics.jsonl`** — one JSON line per segment in `sessions[<session_id>].segments` from the status/stop output, where `metrics_written: false`. **Always pipe through `jq -c`** to guarantee valid JSON:
+   ```bash
+   jq -n -c \
+     --arg bead_id "..." \
+     --arg session_id "..." \
+     --arg issue_type "..." \
+     --arg issue_size "..." \
+     --arg cynefin_domain "..." \
+     --arg phase "..." \
+     --arg origin "..." \
+     --arg branch "..." \
+     --argjson forecast_output N_OR_NULL \
+     --argjson forecast_turns N_OR_NULL \
+     --argjson actual_output N \
+     --argjson actual_input N \
+     --argjson cache_read N \
+     --argjson cache_create N \
+     --argjson turns N \
+     --arg started "ISO" \
+     --arg stopped "ISO" \
+     --arg bead_created_at "YYYY-MM-DD" \
+     --argjson bead_closed false \
+     --argjson priority N_OR_NULL \
+     --arg parent_epic "STRING_OR_EMPTY" \
+     --arg discovered_from "STRING_OR_EMPTY" \
+     --argjson orphaned false \
+     '{schema_version:1, bead_id:$bead_id, session_id:$session_id,
+       issue_type:$issue_type, issue_size:$issue_size, cynefin_domain:$cynefin_domain, phase:$phase,
+       origin:$origin,
+       beads_in_scope:[], allocation_method:null,
+       branch:$branch, forecast_output_tokens:$forecast_output, forecast_turns:$forecast_turns,
+       actual_output_tokens:$actual_output, actual_input_tokens:$actual_input,
+       actual_cache_read_tokens:$cache_read, actual_cache_create_tokens:$cache_create,
+       turns:$turns, started:$started, stopped:$stopped, orphaned:$orphaned,
+       bead_created_at:$bead_created_at, bead_closed:$bead_closed, priority:$priority,
+       parent_epic:(if $parent_epic == "" then null else $parent_epic end),
+       discovered_from:(if $discovered_from == "" then null else $discovered_from end),
+       timestamp:(now | strftime("%Y-%m-%dT%H:%M:%SZ"))}' \
+     >> .claude/metrics.jsonl
+   ```
+   - `issue_size`: the bead's size label (`small`, `medium`, `large`, or `null` if unlabeled)
+   - `origin`, `bead_created_at`, `priority`, `parent_epic`, `discovered_from`: read directly from the matching `worked_beads` entry in the session tracker (see `rules/workflow-execution.md` Session Tracker `worked_beads` Schema). Pass an empty string for `parent_epic` / `discovered_from` when the tracker entry is `null` — the jq expression maps `""` back to `null`.
+   - `bead_closed`: `true` only if `bd close <id>` ran for this bead this session (final record per bead). False otherwise.
+   - Multi-bead planning: set `allocation_method: "equal_split"`, include `beads_in_scope`
+   - For orphaned segments: set `orphaned: true`
+   - After appending, flip `metrics_written: true` in session tracker (idempotent reruns)
+7. **Verify flush** — run: `tail -20 .claude/metrics.jsonl | jq -r '.bead_id' | sort -u` and confirm every bead from `worked_beads` appears. If any are missing, the flush is incomplete — go back to step 6.
+8. **Delete** `.claude/tmp/{session_id}.json` after metrics are written
 - **If no session tracker** (ad-hoc session): mark completed with "No session tracker — ad-hoc session"
+<!-- /metrics:on -->
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-### Task 3: Issue Updates
-
-Process all issues affected by this session:
-- **Close completed:** `gh issue close <number>` for finished work
-- **Update in-progress:** `gh issue comment <number> --body "Progress: [summary]"` for partial work
-- **Create follow-ups:** `gh issue create --title "<title>" --label "discovered"` for discovered work items
-- **Add labels:** `gh issue edit <number> --add-label "done"` to mark completion
-
-### Task 3b: Finalize Token Tracking
-
-If token tracking was started:
-1. `.claude/hooks/token-tracking.sh stop <work-id> <transcript> --json`
-2. Record in handoff.yaml under `token_usage`
-3. Delete `.claude/tmp/{session_id}.json`
-- **If no session tracker:** mark completed with "Ad-hoc session"
-<!-- /tracker:github -->
 <!-- tracker:none -->
 ### Task 3: Work Status Notes
 
@@ -124,13 +156,30 @@ Review what was accomplished and what remains:
 - Note any discovered work or follow-up tasks
 - Record any decisions made during the session
 
-### Task 3b: Finalize Token Tracking
+### Task 3b: Validate Work Items
+
+For each work item created or touched this session, run the readiness checklist (per `work-item-templates.md`):
+- [ ] Acceptance criteria are explicit and testable
+- [ ] **Effort Forecast: per-phase breakdown** present (plan/implement/test minimum + Total + Confidence) per `work-item-templates.md` Effort Forecast contract — single-number forecasts must be revised before the item is considered ready
+- [ ] Priority assigned (P0/P1/P2/P3 or equivalent)
+- [ ] Parent epic / theme assigned (or justified as standalone)
+- [ ] Dependencies / sequencing notes recorded if order matters
+
+Then:
+- Capture any items still missing the per-phase forecast in `.claude/enhancements.md` so they can be repaired before pickup
+- Note orphaned items (no parent epic, no clear theme) in the handoff `next_steps` for triage
+- **If no work items created or touched:** mark completed with "No work items to validate"
+
+<!-- metrics:on -->
+### Task 3c: Finalize Token Tracking
 
 If token tracking was started:
-1. `.claude/hooks/token-tracking.sh stop <work-id> <transcript> --json`
-2. Record in handoff.yaml under `token_usage`
-3. Delete `.claude/tmp/{session_id}.json`
+1. `.claude/hooks/token-tracking.sh status --bead <work-id> --json` — check if properly stopped
+2. If `active_phase` is not null: `.claude/hooks/token-tracking.sh stop --bead <work-id> --json` — mark orphaned
+3. Append to `.claude/metrics.jsonl` using the `jq -n -c` template (see beads Task 3c above for schema)
+4. Delete `.claude/tmp/{session_id}.json`
 - **If no session tracker:** mark completed with "Ad-hoc session"
+<!-- /metrics:on -->
 <!-- /tracker:none -->
 
 ### Task 4: Log Documentation Enhancements
@@ -200,9 +249,6 @@ Also review open (non-`[RESOLVED]`) entries in `.claude/enhancements.md` and app
 - Reference bead IDs in commit messages: `feat: add auth flow [BD-12]`
 - Run `bd sync` to sync beads (**never on main** — use `bd sync --no-push` if on main)
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-- Reference issue numbers in commit messages: `feat: add auth flow (#12)`
-<!-- /tracker:github -->
 - Run `git pull --rebase` to catch remote changes
 - Run `git push -u origin <branch>`
 - **Critical:** Work is not complete until push succeeds. If push fails, resolve and retry.
@@ -229,17 +275,18 @@ Also review open (non-`[RESOLVED]`) entries in `.claude/enhancements.md` and app
     - "item-id: what to do next, in priority order"
   epic_progress: "epic-id XX% → YY%"
   commits: ["abc1234", "def5678"]
+<!-- metrics:on -->
   token_usage:
-    total_output: 15000
-    beads:
-      - id: "item-id"
-        type: "feature"
-        planning: {output: 2000, turns: 8}
-        implementation: {output: 13000, forecast: 12000, turns: 35}
+    metrics_file: ".claude/metrics.jsonl"
+    beads_tracked: ["item-id-1", "item-id-2"]
+<!-- /metrics:on -->
 ```
 
 - Omit keys that are empty (don't write empty lists)
+<!-- metrics:on -->
+- `token_usage` references metrics.jsonl for detailed per-bead data; handoff only lists which beads were tracked
 - Omit `token_usage` entirely for ad-hoc sessions
+<!-- /metrics:on -->
 - **Lint:** Run `yq '.' .claude/handoff.yaml > /dev/null` to validate YAML
 - **Verify:** Run `yq '.entries[0].date' .claude/handoff.yaml` to confirm
 - Display the summary inline so the user sees it immediately
@@ -256,10 +303,6 @@ Ask the user these questions and wait for responses:
 4. **Were any beads underspecified when you started implementing?** — Note the gap in `.claude/enhancements.md` with a suggested improvement to the readiness checklist.
 5. **Were any effort forecasts significantly off?** — Note the variance in `.claude/enhancements.md` so sizing calibration can be reviewed.
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-4. **Were any issues underspecified when you started implementing?** — Note the gap in `.claude/enhancements.md`.
-5. **Were any effort estimates significantly off?** — Note the variance in `.claude/enhancements.md`.
-<!-- /tracker:github -->
 <!-- tracker:none -->
 4. **Was any context missing when you started?** — Note in `.claude/enhancements.md`.
 <!-- /tracker:none -->

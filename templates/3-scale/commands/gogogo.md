@@ -1,9 +1,10 @@
 ---
 description: Full session startup — loads context, checks handoff, shows work item health and available work
 tier: scale
-version: 1.1.0
+version: 1.2.0
 created: 2026-03-21
 changelog:
+  - 1.2.0 (2026-04-25): Add coordinate-phase tracking step 8.5 for multi-bead selections; wrap token-tracking in metrics:on blocks
   - 1.1.0 (2026-03-21): Add tracker-conditional blocks, env health check table
   - 1.0.0 (2026-03-21): Initial tiered version
 ---
@@ -75,11 +76,8 @@ On-demand context (read when working in that area):
 - `.claude/data-model.md` — data model, schemas, and relationships
 
 <!-- tracker:beads -->
-> Note: Files in `rules/` (workflow.md, standards.md, bead-templates.md) are auto-loaded by Claude Code and do not need manual reads.
+> Note: Files in `rules/` (workflow.md, standards.md, work-item-templates.md) are auto-loaded by Claude Code and do not need manual reads.
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-> Note: Files in `rules/` (workflow.md, standards.md) are auto-loaded by Claude Code and do not need manual reads.
-<!-- /tracker:github -->
 <!-- tracker:none -->
 > Note: Files in `rules/` (workflow.md, standards.md) are auto-loaded by Claude Code and do not need manual reads.
 <!-- /tracker:none -->
@@ -102,13 +100,6 @@ If any file is missing, note it but continue.
 - Run `bd ready` to see available work items
 - Note any epics nearing completion — these are candidates for close-out
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-### 6. Work Item Status
-- Run `gh issue list --state open --label "in-progress"` to see current work
-- Run `gh issue list --state open --label "ready"` to see available work
-- Run `gh issue list --state open --label "epic"` to check epic health
-- Note any milestones nearing completion
-<!-- /tracker:github -->
 <!-- tracker:none -->
 ### 6. Work Status
 - Review handoff.yaml for in-progress and next-step items from the last session
@@ -140,22 +131,6 @@ What would you like to work on?
 4. Something else - describe what you'd like to do
 ```
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-```
-Session ready! Here's what I found:
-- **Last session:** [Summary from handoff.yaml]
-- **Recent work:** [Summary from changelog]
-- **Milestones:** [Summary from gh issue list --label epic]
-- **In progress:** [Any in-progress issues]
-- **Ready to start:** [Available issues labeled ready]
-
-What would you like to work on?
-1. Continue: [in-progress issue if any]
-2. Close out milestone: [milestone near completion if any]
-3. Next up: [top ready issue]
-4. Something else - describe what you'd like to do
-```
-<!-- /tracker:github -->
 <!-- tracker:none -->
 ```
 Session ready! Here's what I found:
@@ -172,22 +147,51 @@ What would you like to work on?
 
 Wait for the user to choose before proceeding.
 
+<!-- metrics:on -->
+### 8.5 Coordinate Phase (Multi-Bead Only)
+
+If the user selects **multiple** beads/issues for the session, wrap any sequencing/planning work (navigator survey, dependency analysis, plan presentation) in coordinate-phase tracking. Skip this entire step for single-item selection — go directly to step 9.
+
+<!-- tracker:beads -->
+1. Start coordinate tracking BEFORE running any navigator survey or planning conversation:
+   ```bash
+   .claude/hooks/token-tracking.sh start --coordinate --beads <id1>,<id2>,... --session <session_id>
+   ```
+2. Run navigator survey, build sequenced plan, present to user.
+3. After the user confirms the plan, stop coordinate tracking:
+   ```bash
+   .claude/hooks/token-tracking.sh stop --coordinate --session <session_id>
+   ```
+4. Write one `worked_beads` entry per bead in the batch into `.claude/tmp/{session_id}.json` with:
+   - `phase: "coordinate"`
+   - `beads_in_scope: [all bead IDs]`
+   - `allocation_method: "equal_split"`
+5. Freeze `committed_beads` and `carryover_beads` arrays — they are the historical record of what was originally planned.
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+1. If token tracking hooks are configured, start coordinate-phase tracking before any planning conversation.
+2. After plan confirmation, stop coordinate tracking.
+<!-- /tracker:none -->
+
+See `rules/workflow-execution.md` → Coordinate Phase for the canonical rule and rationale.
+<!-- /metrics:on -->
+
 ### 9. Claim and Track
 
 Once the user selects work:
 <!-- tracker:beads -->
 - Claim it: `bd update <id> --status in_progress`
-- Start effort tracking using the transcript path from the session-start hook:
+<!-- metrics:on -->
+- Start plan-phase effort tracking using the session ID from the session-start hook:
   ```bash
-  .claude/hooks/token-tracking.sh start <work-id> <transcript-path>
+  .claude/hooks/token-tracking.sh start --bead <bead-id> --phase plan --session <session_id>
   ```
-- Note: the transcript path was injected by `session-start.sh` at the beginning of this session. If it's not visible in context, check the session start message.
+- Note: the session ID was injected by `session-start.sh` at the beginning of this session. If it's not visible in context, check the session start message.
+<!-- /metrics:on -->
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-- Claim it: `gh issue edit <number> --add-label "in-progress" --remove-label "ready"`
-- If token tracking hooks are configured: `.claude/hooks/token-tracking.sh start <work-id> <transcript-path>`
-<!-- /tracker:github -->
 <!-- tracker:none -->
 - Note the selected work in the session tracker.
-- If token tracking hooks are configured: `.claude/hooks/token-tracking.sh start <work-id> <transcript-path>`
+<!-- metrics:on -->
+- If token tracking hooks are configured, start plan-phase tracking.
+<!-- /metrics:on -->
 <!-- /tracker:none -->

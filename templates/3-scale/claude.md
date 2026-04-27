@@ -4,6 +4,18 @@ Purpose: This is the main context file that tells the AI which documents to read
 
 ---
 
+## Terminology
+
+For this project, "work item" / "item" in the auto-loaded rules and templates refers to:
+<!-- tracker:beads -->
+A **bead** — managed via the beads (`bd`) CLI. See `rules/work-item-templates.md` for templates and classification.
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+A tracked unit of work — recorded in `handoff.yaml` `next_steps` and commit messages (no formal tracker is configured). See `rules/work-item-templates.md` for templates and classification.
+<!-- /tracker:none -->
+
+---
+
 ## Required Context Files
 
 To fully understand the project, read the following files in this directory:
@@ -22,12 +34,14 @@ To fully understand the project, read the following files in this directory:
 
 The following files in `rules/` are automatically loaded by Claude Code and do not need to be read manually:
 
-- **`rules/workflow.md`**: Development workflow and multi-agent coordination.
+- **`rules/workflow.md`**: Index pointing to the four workflow modules below — start here.
+- **`rules/workflow-planning.md`**: Scoping work, creating beads, dependencies, labels, quality checks.
+- **`rules/workflow-execution.md`**: Branching, claim/execute checklists, coding, commits, pull requests.
+- **`rules/workflow-session.md`**: Session startup, self-optimization, session completion, handoff.
+- **`rules/workflow-agents.md`**: Multi-agent coordination, Playwright testing, agent-assisted workflows.
 - **`rules/standards.md`**: Coding constraints in contract format (quick-reference table).
 - **`rules/development-standards.md`**: Canonical implementation patterns — the ONE correct way to build in this codebase. CORRECT/WRONG examples, reference implementations, violation tracking.
-<!-- tracker:beads -->
-- **`rules/bead-templates.md`**: Issue quality templates, sizing guide, and readiness gates.
-<!-- /tracker:beads -->
+- **`rules/work-item-templates.md`**: Work item quality templates (feature/bug/chore/epic/decision), cynefin classification framework, sizing guide, persona definitions, and readiness gates. Internal conditional blocks adapt commands for beads or no-tracker setups.
 
 ---
 
@@ -49,9 +63,6 @@ When instructions in different files conflict, follow this precedence:
 <!-- tracker:beads -->
 5. **Features** (beads, `architecture.md` Product Guidance) — May refine rules but must not violate higher-level constraints.
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-5. **Features** (issues, `architecture.md` Product Guidance) — May refine rules but must not violate higher-level constraints.
-<!-- /tracker:github -->
 <!-- tracker:none -->
 5. **Features** (`architecture.md` Product Guidance) — May refine rules but must not violate higher-level constraints.
 <!-- /tracker:none -->
@@ -72,10 +83,6 @@ This project includes agent systems that extend slash commands with deeper capab
 - **`/scribe`** — Document creation and planning. Routes to specialists for project setup, PRD drafting, executive briefs, and planning sessions. Scribe executes all beads backlog operations.
 - **`/quartermaster`** — Technical architecture and backlog analysis. Routes to specialists for backlog review, feature integration, technical gaps, and coordination. Quartermaster is READ-ONLY on beads.
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-- **`/scribe`** — Document creation and planning. Routes to specialists for project setup, PRD drafting, executive briefs, and planning sessions.
-- **`/quartermaster`** — Technical architecture and backlog analysis. Routes to specialists for backlog review, feature integration, technical gaps, and coordination.
-<!-- /tracker:github -->
 <!-- tracker:none -->
 - **`/scribe`** — Document creation and planning. Routes to specialists for project setup, PRD drafting, executive briefs, and planning sessions.
 - **`/quartermaster`** — Technical architecture and backlog analysis. Routes to specialists for backlog review, feature integration, and technical gaps.

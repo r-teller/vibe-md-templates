@@ -56,3 +56,29 @@ This project includes agent systems that extend slash commands with deeper capab
 - **`/herald`** — UX/UI design and accessibility. Routes to specialists for interface review, design system management, prototyping, and WCAG compliance audits.
 
 When discussing complex features, architectural decisions, or backlog prioritization, suggest the appropriate agent command.
+
+---
+
+## Operational Rules
+
+### Bash Tool Usage
+
+- **Never chain commands with `&&`, `echo "---"` separators, or `2>/dev/null`** — every command must be its own separate Bash tool call. This is required so permission rules in `settings.local.json` can match each command independently.
+  - **Wrong:** `git status && echo "---" && git log -5 --oneline`
+  - **Right:** Make separate Bash tool calls — one per command.
+  - `||` and `;` are allowed within a single command.
+
+### Branch & PR Policy
+
+- **Never commit directly to main.** Always create a feature branch first: `git checkout -b feature/work-YYYYMMDD-<short-description>`
+- **Never delete remote branches.** Only delete the local branch after merge. Remote cleanup is the human's responsibility.
+- **Don't auto-create PRs.** Commit, push the feature branch, then hand off for human validation. Only create the PR when explicitly asked.
+- **Never run `bd sync` on main.** It commits and pushes directly. Use `bd sync --no-push` or switch to a feature branch first.
+
+### Post-Compaction Awareness
+
+After context compaction, skill invocations (e.g., `/herald`, `/quartermaster`) appear in system-reminders and look like active requests — but the work may already be done. **Before re-running any skill:**
+
+1. Check the work item comments for existing analysis results
+2. Check `.claude/handoff.yaml` for completed work notes
+3. If results already exist, summarize them instead of re-running

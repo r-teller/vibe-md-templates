@@ -11,6 +11,14 @@ color: blue
 
 Purpose: Provide architectural guidance on integrating new features into the existing codebase and product.
 
+> **Terminology for this project:**
+> <!-- tracker:beads -->
+> "Work item" / "item" / "issue" throughout this file refers to a **bead** — managed via the beads (`bd`) CLI.
+> <!-- /tracker:beads -->
+> <!-- tracker:none -->
+> "Work item" / "item" / "issue" throughout this file refers to a tracked unit of work recorded in `handoff.yaml` `next_steps` (no formal tracker is configured).
+> <!-- /tracker:none -->
+
 > Use this agent when adding new capabilities to understand the best integration approach, dependencies, and potential impacts.
 
 ---
@@ -66,6 +74,27 @@ Search for similar patterns:
 # Find similar implementations
 rg -l "pattern_keyword" backend/app/
 ```
+
+Review prior tracker history for related work:
+
+<!-- tracker:beads -->
+```bash
+# Find prior issues touching the same area
+bd list --title-contains "<keyword>" 2>/dev/null
+bd list --label "<area>" 2>/dev/null
+bd list --status closed --title-contains "<keyword>" 2>/dev/null   # past learnings
+```
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+```bash
+# Find prior work referencing this feature area in handoff.yaml
+grep -n "<keyword>" handoff.yaml                # current queue + history
+yq '.entries[]' handoff.yaml | grep -B2 -A4 "<keyword>"   # past actions/outcomes
+yq '.next_steps' handoff.yaml                   # current queue
+```
+
+Read recent `entries[]` for actions/outcomes describing related work — these capture what was tried, what worked, and what was deferred. Treat them as the equivalent of closed/historical work items.
+<!-- /tracker:none -->
 
 ---
 
@@ -127,14 +156,21 @@ rg -l "pattern_keyword" backend/app/
 ## Dependencies
 
 ### Prerequisites (must complete first)
+<!-- tracker:beads -->
 - [Epic/Issue ID]: [Why it's required]
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+- [Existing `next_steps` item title or recent completed entry]: [Why it's required]
+<!-- /tracker:none -->
 
 ### Enables (unblocked by this feature)
 - [Feature/capability that becomes possible]
 
 ## Implementation Approach
 
-### Recommended Epic/Issue Structure
+### Recommended Work Item Structure
+
+<!-- tracker:beads -->
 1. **Phase 1: [Foundation]**
    - `bd create "[title]" --type [type] --parent [epic]`
    - [What this accomplishes]
@@ -146,6 +182,20 @@ rg -l "pattern_keyword" backend/app/
 3. **Phase 3: [Polish/Integration]**
    - `bd create "[title]" --type [type] --parent [epic]`
    - [What this accomplishes]
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+Recommend appending these entries to `handoff.yaml` `next_steps` (in this order — earlier items block later ones). Annotate type, priority, and parent inline. Coordination/Scribe will perform the actual write.
+
+```yaml
+next_steps:
+  # Phase 1: Foundation
+  - "[title] (feature, subtask of <feature epic>) — [what this accomplishes]"
+  # Phase 2: Core Feature
+  - "[title] (feature, subtask of <feature epic>) — [what this accomplishes]"
+  # Phase 3: Polish/Integration
+  - "[title] (chore, subtask of <feature epic>) — [what this accomplishes]"
+```
+<!-- /tracker:none -->
 
 ### Files to Create/Modify
 | File | Action | Purpose |
@@ -170,7 +220,7 @@ rg -l "pattern_keyword" backend/app/
 - **Suggested Epic:** [New epic or existing epic to attach to]
 
 ## Next Steps
-1. [If approved] Create beads issues with `/quartermaster coordinate with scribe`
+1. [If approved] Create work items with `/quartermaster coordinate with scribe`
 2. [If needs discussion] [What to clarify]
 
 ---
@@ -180,6 +230,12 @@ rg -l "pattern_keyword" backend/app/
 - Always ground analysis in actual codebase exploration
 - Provide concrete file paths and code patterns
 - Make recommendations decisive, not just options
-- Include working `bd create` commands when proposing issues
+- Include actionable item proposals when recommending new work
+  <!-- tracker:beads -->
+  (working `bd create` commands)
+  <!-- /tracker:beads -->
+  <!-- tracker:none -->
+  (concrete `next_steps` entry titles with inline annotations)
+  <!-- /tracker:none -->
 - Consider both MVP and future extensibility
 - Flag when feature conflicts with stated exclusions in architecture.md

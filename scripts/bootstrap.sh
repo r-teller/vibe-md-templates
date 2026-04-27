@@ -9,6 +9,7 @@
 # Options:
 #   --tier <starter|builder|scale>    Skip tier selection prompt
 #   --tracker <beads|github|none>     Skip tracker selection prompt
+#   --with-metrics                    Layer the metrics extension on tier 3 (effort tracking, metrics.jsonl)
 #   --target <path>                   Target project directory (default: cwd)
 #   --dry-run                         Preview changes without modifying anything
 #   --dangerous                       Skip all Claude Code permission prompts
@@ -19,6 +20,7 @@
 #   ./bootstrap.sh ~/my-plan.md                             # With source doc
 #   ./bootstrap.sh --tier builder --tracker beads            # Non-interactive
 #   ./bootstrap.sh --tier scale --tracker beads ~/plan.md    # Full args
+#   ./bootstrap.sh --tier scale --tracker beads --with-metrics  # Tier 3 + metrics extension
 #   ./bootstrap.sh --target ~/new-project --tier starter     # Specific dir
 #   ./bootstrap.sh --dry-run --tier builder ~/plan.md        # Preview without changes
 #   ./bootstrap.sh --dangerous --tier builder ~/plan.md      # No permission prompts
@@ -36,6 +38,8 @@ TRACKER=""
 TARGET_DIR=""
 DRY_RUN=false
 DANGEROUS=false
+WITH_METRICS=false
+WITH_METRICS_SET=false
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -52,9 +56,8 @@ while [[ $# -gt 0 ]]; do
         --tracker)
             case "$2" in
                 beads)  TRACKER="beads" ;;
-                github) TRACKER="github-issues" ;;
                 none)   TRACKER="none" ;;
-                *) echo "Invalid tracker: $2. Use beads, github, or none."; exit 1 ;;
+                *) echo "Invalid tracker: $2. Use beads or none."; exit 1 ;;
             esac
             shift 2 ;;
         --target)
@@ -65,6 +68,10 @@ while [[ $# -gt 0 ]]; do
             shift ;;
         --dangerous)
             DANGEROUS=true
+            shift ;;
+        --with-metrics)
+            WITH_METRICS=true
+            WITH_METRICS_SET=true
             shift ;;
         --use-plan)
             SOURCE_DOC="$2"
@@ -122,6 +129,29 @@ strip_tracker_blocks() {
     }
     printing { print }
     ' "$file" > "$temp"
+
+    mv "$temp" "$file"
+}
+
+# Process metrics-conditional blocks from template files.
+# Usage: process_metrics_blocks <file> <enabled>
+# enabled = "true": remove just the marker lines, preserve content
+# enabled = "false": remove markers AND content between them
+process_metrics_blocks() {
+    local file="$1"
+    local enabled="$2"
+    local temp
+    temp=$(mktemp)
+
+    if [ "$enabled" = "true" ]; then
+        grep -v -E '^[[:space:]]*(#[[:space:]]+)?<!-- /?metrics:on -->[[:space:]]*$' "$file" > "$temp"
+    else
+        awk '
+        /^[[:space:]]*(#[[:space:]]+)?<!-- metrics:on -->[[:space:]]*$/ { in_block = 1; next }
+        /^[[:space:]]*(#[[:space:]]+)?<!-- \/metrics:on -->[[:space:]]*$/ { in_block = 0; next }
+        !in_block { print }
+        ' "$file" > "$temp"
+    fi
 
     mv "$temp" "$file"
 }
@@ -193,21 +223,94 @@ if [ -z "$TRACKER" ]; then
         printf "${BOLD}How do you want to track work?${NC}\n"
         echo ""
         printf "  1) ${GREEN}Beads${NC}         — Lightweight issue tracker in your repo (requires dolt + node)\n"
-        printf "  2) ${YELLOW}GitHub Issues${NC} — Use GitHub's built-in issue tracker\n"
-        printf "  3) ${CYAN}None${NC}          — No formal tracking (just git commits)\n"
+        printf "  2) ${CYAN}None${NC}          — No formal tracking (just git commits + handoff.yaml)\n"
         echo ""
-        read -p "Choose a tracker [1/2/3]: " tracker_choice
+        read -p "Choose a tracker [1/2]: " tracker_choice
 
         case "$tracker_choice" in
             1) TRACKER="beads" ;;
-            2) TRACKER="github-issues" ;;
-            3) TRACKER="none" ;;
+            2) TRACKER="none" ;;
             *) fail "Invalid choice." ;;
         esac
     fi
 fi
 
 ok "Tracker: $TRACKER"
+echo ""
+
+# =============================================================================
+# Step 3b: Ask metrics extension (only for tier 3, only if not explicitly set)
+# Skip the prompt entirely when tracker:none — metrics extension is hardcoded
+# to beads vocabulary (bead_id, --bead) and isn't supported with tracker:none yet.
+# =============================================================================
+if [ "$TIER" = "3-scale" ] && [ "$WITH_METRICS_SET" = false ] && [ "$TRACKER" != "none" ]; then
+    printf "%b\n" "${BOLD}Enable metrics extension?${NC}"
+    echo ""
+    echo "  Adds phase-aware token tracking, per-bead effort metrics in .claude/metrics.jsonl,"
+    echo "  cynefin-tagged data collection, and orphan detection. Useful for measuring your own"
+    echo "  development patterns over time. Skip if you don't need empirical effort data."
+    echo ""
+    echo "  See: templates/extensions/metrics/README.md"
+    echo ""
+    read -p "Enable metrics extension? [y/N]: " metrics_choice
+    if [ "$metrics_choice" = "y" ] || [ "$metrics_choice" = "Y" ]; then
+        WITH_METRICS=true
+    fi
+    echo ""
+elif [ "$TIER" = "3-scale" ] && [ "$WITH_METRICS_SET" = false ] && [ "$TRACKER" = "none" ]; then
+    info "Metrics extension prompt skipped (not available with tracker:none)."
+    echo ""
+fi
+
+if [ "$WITH_METRICS" = true ] && [ "$TIER" != "3-scale" ]; then
+    warn "Metrics extension only applies to tier 3 (scale). Ignoring --with-metrics for $TIER_NAME."
+    WITH_METRICS=false
+fi
+
+# =============================================================================
+# Guard: tracker:none + --with-metrics is currently broken.
+# The metrics extension's schema (templates/extensions/metrics/schemas/metrics.schema.json)
+# requires bead_id, and the CLI (templates/extensions/metrics/hooks/token-tracking.sh)
+# uses --bead <id>. A tracker:none user has no bd <id> system to populate these.
+# A future Phase 4 vocabulary rename will lift this restriction.
+# =============================================================================
+if [ "$TRACKER" = "none" ] && [ "$WITH_METRICS" = true ]; then
+    echo ""
+    warn "The metrics extension is currently hardcoded to beads vocabulary"
+    warn "(bead_id, --bead) and is not yet supported with tracker:none."
+    warn "A future Phase 4 vocabulary rename will lift this restriction."
+    echo ""
+    printf "%b\n" "${BOLD}Choose:${NC}"
+    echo "  1) Drop metrics extension (proceed with tracker:none, no metrics)"
+    echo "  2) Switch to beads tracker (proceed with metrics enabled)"
+    echo "  3) Abort"
+    echo ""
+    read -p "Choose [1/2/3]: " metrics_guard_choice
+    case "$metrics_guard_choice" in
+        1)
+            WITH_METRICS=false
+            warn "Metrics extension disabled. Continuing with tracker:none."
+            ;;
+        2)
+            TRACKER="beads"
+            TRACKER_KEY="beads"
+            info "Switched to beads tracker. Continuing with metrics enabled."
+            ;;
+        3)
+            fail "Aborted by user."
+            ;;
+        *)
+            fail "Invalid choice. Aborting."
+            ;;
+    esac
+    echo ""
+fi
+
+if [ "$WITH_METRICS" = true ]; then
+    ok "Metrics extension: enabled"
+else
+    ok "Metrics extension: disabled"
+fi
 echo ""
 
 # =============================================================================
@@ -384,9 +487,7 @@ else
     # =========================================================================
     # Map tracker flag to marker name
     TRACKER_KEY="beads"
-    if [ "$TRACKER" = "github-issues" ]; then
-        TRACKER_KEY="github"
-    elif [ "$TRACKER" = "none" ]; then
+    if [ "$TRACKER" = "none" ]; then
         TRACKER_KEY="none"
     fi
 
@@ -399,10 +500,33 @@ else
     done
     ok "Templates adapted for $TRACKER"
 
-    # Remove beads-only files for non-beads trackers
-    if [ "$TRACKER_KEY" != "beads" ]; then
-        rm -f "$TARGET_DIR/.claude/rules/bead-templates.md"
+    # Process metrics-conditional blocks (preserve content if enabled, strip if disabled)
+    info "Processing metrics-conditional blocks (enabled=$WITH_METRICS)..."
+    find "$TARGET_DIR/.claude" -name "*.md" -o -name "*.yaml" | while read -r f; do
+        if grep -q '<!-- metrics:on -->' "$f" 2>/dev/null; then
+            process_metrics_blocks "$f" "$WITH_METRICS"
+        fi
+    done
+    ok "Metrics blocks processed"
+
+    # Layer metrics extension files over tier 3 (only if enabled and tier 3)
+    if [ "$WITH_METRICS" = true ] && [ "$TIER" = "3-scale" ]; then
+        info "Layering metrics extension files..."
+        EXT_DIR="$REPO_DIR/templates/extensions/metrics"
+        if [ -f "$EXT_DIR/hooks/token-tracking.sh" ]; then
+            cp "$EXT_DIR/hooks/token-tracking.sh" "$TARGET_DIR/.claude/hooks/token-tracking.sh"
+            chmod +x "$TARGET_DIR/.claude/hooks/token-tracking.sh"
+        fi
+        if [ -f "$EXT_DIR/schemas/metrics.schema.json" ]; then
+            mkdir -p "$TARGET_DIR/.claude/schemas"
+            cp "$EXT_DIR/schemas/metrics.schema.json" "$TARGET_DIR/.claude/schemas/"
+        fi
+        ok "Metrics extension installed"
     fi
+
+    # Note: rules/work-item-templates.md is now tracker-agnostic via conditional blocks
+    # — it is NOT deleted for non-beads trackers. The conditional blocks already
+    # adapted its content during the strip_tracker_blocks pass above.
 
     # Initialize beads if selected
     if [ "$TRACKER" = "beads" ]; then
@@ -530,7 +654,7 @@ if [ "$TRACKER" = "beads" ]; then
     PROMPT="$PROMPT 4. Use the correct type: feature (user-facing), chore (infra/config/tests), bug (defects)."
     PROMPT="$PROMPT 5. Set dependencies where one bead blocks another: bd dep add <later-id> <earlier-id> -t blocks"
     if [ "$TIER" = "3-scale" ]; then
-        PROMPT="$PROMPT 6. For Scale tier, use the STUB TEMPLATE from rules/bead-templates.md for each bead:"
+        PROMPT="$PROMPT 6. For Scale tier, use the STUB TEMPLATE from rules/work-item-templates.md for each bead:"
         PROMPT="$PROMPT    - Summary: one sentence (what + why)"
         PROMPT="$PROMPT    - Persona: End User | Developer | System"
         PROMPT="$PROMPT    - Phase: which epic this belongs to"

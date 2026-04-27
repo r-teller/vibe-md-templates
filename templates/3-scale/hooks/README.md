@@ -27,7 +27,7 @@ Fires on every session start (new session, resume, /clear, compaction). Injects 
 
 ### token-tracking.sh
 
-Measures token usage per work item by scanning the session transcript. Works with any tracker — pass any unique ID (bead ID, GitHub issue number, manual label).
+Measures token usage per work item by scanning the session transcript. Works with any tracker — pass any unique ID (bead ID, manual label).
 
 ```bash
 # Start tracking when you claim a work item
@@ -51,4 +51,4 @@ The transcript path is injected by `session-start.sh` at the beginning of each s
 2. When you claim a work item, Claude runs `token-tracking.sh start <id> <transcript>`
 3. Work happens normally
 4. `/wrapup` runs `token-tracking.sh stop <id> <transcript> --json` and records the effort in `handoff.yaml`
-5. Over time, effort data helps calibrate the sizing guide in `rules/bead-templates.md`
+5. Over time, effort data helps calibrate the sizing guide in `rules/work-item-templates.md`

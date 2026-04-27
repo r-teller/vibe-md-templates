@@ -1,9 +1,10 @@
 ---
 description: Full session startup — loads context, checks handoff, shows available work
 tier: builder
-version: 1.1.0
+version: 1.2.0
 created: 2026-03-21
 changelog:
+  - 1.2.0 (2026-04-25): Sharpen beads status query (-s in_progress)
   - 1.1.0 (2026-03-21): Add tracker-conditional blocks
   - 1.0.0 (2026-03-21): Initial tiered version
 ---
@@ -51,16 +52,10 @@ If any file is missing, note it but continue.
 
 <!-- tracker:beads -->
 ### 6. Beads Status
-- Run `bd list` to see all tracked issues
+- Run `bd list -s in_progress` to see current work items
 - Run `bd ready` to see available work items
-- Note any issues with status `in_progress` — these may be continuations
+- Note any in-progress items — these may be continuations
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-### 6. Work Item Status
-- Run `gh issue list --state open --label "in-progress"` to see current work
-- Run `gh issue list --state open --label "ready"` to see available work
-- Note any in-progress issues — these may be continuations
-<!-- /tracker:github -->
 <!-- tracker:none -->
 ### 6. Work Status
 - Review handoff.yaml for in-progress and next-step items from the last session
@@ -90,20 +85,6 @@ What would you like to work on?
 3. Something else - describe what you'd like to do
 ```
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-```
-Session ready! Here's what I found:
-- **Last session:** [Summary from handoff.yaml]
-- **Recent work:** [Summary from changelog]
-- **In progress:** [Any in-progress issues]
-- **Ready to start:** [Available issues labeled ready]
-
-What would you like to work on?
-1. Continue: [in-progress issue if any]
-2. Next up: [top ready issue]
-3. Something else - describe what you'd like to do
-```
-<!-- /tracker:github -->
 <!-- tracker:none -->
 ```
 Session ready! Here's what I found:

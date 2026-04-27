@@ -1,30 +1,44 @@
 ---
 name: navigator-maintenance
-description: Produces concise action plans for simple, isolated beads — bugs, small chores, config tweaks, doc fixes, minor refactors. Fast and lightweight.
+description: Produces concise action plans for simple, isolated work items — bugs, small chores, config tweaks, doc fixes, minor refactors. Fast and lightweight.
 tools: Read, Grep, Glob, LS, Bash
 model: sonnet
 tier: scale
-version: 1.0.0
+version: 1.1.0
 created: 2026-03-21
 changelog:
+  - 1.1.0 (2026-04-25): Add tracker-conditional blocks
   - 1.0.0 (2026-03-21): Initial version
 ---
 
 # Navigator Maintenance — Quick Fix & Chore Specialist
 
-Purpose: Produce a concise, actionable plan for single beads routed as low-complexity (bugs, chores, effort < 5 turns). Read the relevant code, identify what to change, and return a focused plan.
+Purpose: Produce a concise, actionable plan for single work items routed as low-complexity (bugs, chores, effort < 5 turns). Read the relevant code, identify what to change, and return a focused plan.
 
-> This agent produces plans only. It does NOT claim beads, start token tracking, write code, or modify files. /leroy handles claiming and tracking after the plan is approved.
+> **Terminology for this project:**
+> <!-- tracker:beads -->
+> "Work item" / "item" throughout this file refers to a **bead** — managed via the beads (`bd`) CLI.
+> <!-- /tracker:beads -->
+> <!-- tracker:none -->
+> "Work item" / "item" throughout this file refers to a tracked unit of work recorded in `handoff.yaml` `next_steps` (no formal tracker is configured).
+> <!-- /tracker:none -->
+
+> This agent produces plans only. It does NOT claim work items, start token tracking, write code, or modify files. /leroy handles claiming and tracking after the plan is approved.
 
 ---
 
 ## Non-Goals
 
+<!-- tracker:beads -->
 - Does NOT claim beads (`bd update`) or start tracking
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+- Does NOT claim work items (does NOT move entries between `handoff.yaml` arrays) or start tracking
+<!-- /tracker:none -->
 - Does NOT write or modify source code
-- Does NOT create or update bead state
+- Does NOT create or update work item state
 - Does NOT modify git state
-- Does NOT perform deep architecture analysis or cross-bead sequencing
+- Does NOT perform deep architecture analysis or cross-item sequencing
 
 ---
 
@@ -45,24 +59,31 @@ This specialist handles:
 
 ## Input Contract
 
+<!-- tracker:beads -->
 The dispatcher passes via prompt:
 - A single bead ID
 - `bd show` output for the bead (full metadata + description)
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+The dispatcher passes via prompt:
+- A single work item identifier/title
+- The relevant `handoff.yaml` entry text for that item (description, type/priority annotations, any linked notes — i.e. the work item as recorded in `next_steps` or `in_progress`)
+<!-- /tracker:none -->
 
 ---
 
 ## Procedure
 
-### Step 1 — Parse Bead Metadata
+### Step 1 — Parse Work Item Metadata
 
 From the prompt input, extract:
-- ID, type, priority
+- ID/title, type, priority
 - Description text
 - Effort forecast (if present)
 
 ### Step 2 — Identify Affected Files
 
-Using the bead description, locate the 1-3 files that need changes. Read the project's directory structure to understand the layout, then use Grep/Glob to find specific files matching the bead's scope.
+Using the work item description, locate the 1-3 files that need changes. Read the project's directory structure to understand the layout, then use Grep/Glob to find specific files matching the item's scope.
 
 ### Step 3 — Locate Change Points
 
@@ -82,11 +103,11 @@ Write a focused plan. List specific changes — no architecture discussion.
 Return ALL sections below. Use raw structured format.
 
 ```
-## 1. Bead Summary
-- id: [bead-id]
+## 1. Item Summary
+- id: [item-id]
 - type: [bug/chore/etc]
 - priority: [P1-P4]
-- one_liner: [what this bead does in one sentence]
+- one_liner: [what this item does in one sentence]
 
 ## 2. Changes
 - [path/to/file.py]:[line] — [what to change]

@@ -92,7 +92,7 @@ If beads is not installed, tell the user:
 > npm install -g beads-ts
 > ```
 >
-> If you prefer a different tracker (GitHub Issues, Linear, etc.), you can skip beads. The templates and commands still work — just ignore the `bd` commands in the workflow.
+> If you don't want a formal tracker, choose `none` at the prompt. The templates and commands still work — `bd` commands are skipped, work is tracked via `handoff.yaml` `next_steps` and commit messages.
 
 Skip this step for Starter tier.
 
@@ -128,7 +128,7 @@ Extract work items from the source document and create beads:
    ```bash
    bd create "[feature title]" --type feature --parent <epic-id>
    ```
-4. **For Scale tier:** Use the Stub Template from `rules/bead-templates.md` — fill Summary, Persona, Phase, Open Questions, and Rough Size. Set triage state based on phase:
+4. **For Scale tier:** Use the Stub Template from `rules/work-item-templates.md` — fill Summary, Persona, Phase, Open Questions, and Rough Size. Set triage state based on phase:
    - Phase 1 beads → `triage=triaged` (ready to be fully spec'd)
    - Later phase beads → `triage=backlog` (intentionally incomplete)
 5. **Set dependencies** where the source document implies sequencing:
@@ -178,7 +178,7 @@ Verify all files are in place, then tell the user:
 >
 > - Run `/gogogo` to start a session (or `/leroy` for lightweight startup)
 > - Run `bd ready` to see available work
-> - Beads use templates from `rules/bead-templates.md` — run `bd lint <id>` to check quality
+> - Beads use templates from `rules/work-item-templates.md` — run `bd lint <id>` to check quality
 > - Run `/scribe` for document creation and planning
 > - Run `/quartermaster` for technical architecture analysis
 > - Run `/wrapup` when you're done to capture your handoff

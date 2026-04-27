@@ -8,8 +8,8 @@
 #   line offsets at start/stop boundaries and summing the token usage fields
 #   from assistant turns in the Claude Code session JSONL transcript.
 #
-#   Works with any tracker — beads, GitHub Issues, Linear, or manual labels.
-#   All it needs is a unique ID and the transcript path.
+#   Designed for beads (`bd`) IDs but accepts any string identifier — works with
+#   `none` tracker too. All it needs is a unique ID and the transcript path.
 #
 # HOW IT WORKS
 #   Claude Code writes one JSON object per line to a session transcript file.
@@ -314,7 +314,7 @@ Commands:
   status   <work-id> <transcript> [--json]    Print running totals without stopping
   list                                        Show all active and completed items
 
-The <work-id> can be anything unique: a bead ID, GitHub issue number, or manual label.
+The <work-id> can be anything unique: a bead ID or manual label.
 The <transcript> is the session JSONL path (injected by session-start.sh).
 
 Typical workflow:

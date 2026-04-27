@@ -31,14 +31,6 @@ Purpose: Perform wide-scan orientation of the project and return a compressed su
    bd epic status 2>/dev/null
    ```
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-2. **Check issue state** — Run these commands:
-   ```bash
-   gh issue list --state open --label "in-progress" 2>/dev/null
-   gh issue list --state open --label "ready" 2>/dev/null
-   gh issue list --state open --label "epic" 2>/dev/null
-   ```
-<!-- /tracker:github -->
 <!-- tracker:none -->
 2. **Check work state** — Review `.claude/handoff.yaml` for in-progress items and next steps from the last session.
 <!-- /tracker:none -->
@@ -72,15 +64,6 @@ Return EXACTLY this structure (keep it under 500 tokens):
 
 **Ready to Start:** [Top 3 from bd ready with ID, title, size estimate]
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-**Recent Work:** [Last 3 closed issues + last 3 commits, one line each]
-
-**Milestones:** [Milestone completion percentages, or "No milestones"]
-
-**In Progress:** [Any in-progress issues with number, title]
-
-**Ready to Start:** [Top 3 ready issues with number, title, size estimate]
-<!-- /tracker:github -->
 <!-- tracker:none -->
 **Recent Work:** [Last 3 commits + recent changelog entries]
 
@@ -100,8 +83,5 @@ Return EXACTLY this structure (keep it under 500 tokens):
 <!-- tracker:beads -->
 - **No bead updates** — Do not create, update, or close beads
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-- **No issue updates** — Do not create, update, or close issues
-<!-- /tracker:github -->
 - **Compressed output** — Stay under 500 tokens in your report
 - **Fast** — Spend no more than 30 seconds gathering context

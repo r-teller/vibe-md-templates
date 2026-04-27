@@ -185,7 +185,13 @@ When you find code that doesn't follow a standard:
 
 1. **Don't fix it ad-hoc** — inconsistent partial fixes are worse than consistent violations
 2. **Log it** as a "Current violations" note under the relevant standard
-3. **Create a bead** (or issue) for remediation: `bd create "Remediate [standard] violations in [area]" --type chore`
+3. **Create a remediation entry**:
+<!-- tracker:beads -->
+   Create a bead for remediation: `bd create "Remediate [standard] violations in [area]" --type chore`
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+   Append a remediation entry to `handoff.yaml` `next_steps`: `"Remediate [standard] violations in [area] (chore)"`
+<!-- /tracker:none -->
 4. **Batch the fix** — fix all violations of one standard together, not one at a time
 
 ---

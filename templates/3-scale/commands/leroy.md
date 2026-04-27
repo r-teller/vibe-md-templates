@@ -1,9 +1,11 @@
 ---
 description: Lightweight session startup — env check, git status, navigator subagent for context-efficient orientation
 tier: scale
-version: 2.0.0
+version: 2.2.0
 created: 2026-03-21
 changelog:
+  - 2.2.0 (2026-04-25): Add worked_beads object schema reference in step 1b (metrics:on block)
+  - 2.1.0 (2026-04-25): Cynefin column unconditional in work table; coordinate-phase tracking in metrics:on blocks
   - 2.0.0 (2026-03-21): Full rewrite — env checks, session tracking, structured output formatting, post-selection planning
   - 1.0.0 (2026-03-21): Initial tiered version
 allowed-tools: Task
@@ -75,6 +77,26 @@ follows the pattern `~/.claude/projects/{project-hash}/{session_id}.jsonl`.
 }
 ```
 
+<!-- metrics:on -->
+With the metrics extension enabled, each entry in `worked_beads` is an object (see `workflow-execution.md` → Session Tracker `worked_beads` Schema for full definition):
+
+```json
+{
+  "bead_id": "proj-x08.28",
+  "issue_type": "bug",
+  "issue_size": "small",
+  "cynefin_domain": "clear",
+  "phase": "implement",
+  "forecast_output_tokens": null,
+  "forecast_turns": null,
+  "started": "ISO8601",
+  "stopped": null,
+  "bead_closed": false,
+  "metrics_written": false
+}
+```
+<!-- /metrics:on -->
+
 This file is gitignored (`.claude/tmp/.gitignore` excludes `*.json`).
 
 ### 2. Git Status Check
@@ -97,10 +119,6 @@ Delegate orientation to the navigator subagent to keep file reads out of the mai
 Use `Task(subagent_type="navigator")` with prompt:
 "Run session orientation for /leroy startup. Follow the procedure in your agent spec exactly — read handoff.yaml, changelog.yaml, run bd commands, and return ALL 7 output checklist sections as raw structured data."
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-Use `Task(subagent_type="navigator")` with prompt:
-"Run session orientation for /leroy startup. Follow the procedure in your agent spec exactly — read handoff.yaml, changelog.yaml, check GitHub Issues state, and return ALL 7 output checklist sections as raw structured data."
-<!-- /tracker:github -->
 <!-- tracker:none -->
 Use `Task(subagent_type="navigator")` with prompt:
 "Run session orientation for /leroy startup. Follow the procedure in your agent spec exactly — read handoff.yaml, changelog.yaml, and return ALL 7 output checklist sections as raw structured data."
@@ -152,15 +170,12 @@ Sort by completion % descending. Highlight any epic at 80%+ as near-complete.
 
 **Ready to Start** — render as a table with effort columns:
 ```
-| Pri | Item | Type | ~Turns | Description |
-|-----|------|------|--------|-------------|
+| Pri | Item | Type | Cynefin | ~Turns | Description |
+|-----|------|------|---------|--------|-------------|
 ```
 <!-- tracker:beads -->
-Show `??` for beads missing effort forecasts. Show triage state (`ready`, `triaged`, `backlog`, or `unlabeled` for legacy beads without triage labels).
+Show `??` for beads missing effort forecasts. Show triage state (`ready`, `triaged`, `backlog`, or `unlabeled` for legacy beads without triage labels). Show Cynefin domain from `cynefin:*` label (or `--` if unclassified). Beads labeled `cynefin:disorder` should be flagged with a warning — they need classification before claiming.
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-Show `??` for issues missing effort estimates in their body.
-<!-- /tracker:github -->
 <!-- tracker:none -->
 Show available work items from the handoff or project notes.
 <!-- /tracker:none -->
@@ -183,64 +198,76 @@ Show available work items from the handoff or project notes.
 <!-- tracker:beads -->
 **Step 3d — Plan selected work.** After the user selects beads to work on:
 
-1. Gather bead metadata: run `bd show <id>` for each selected bead.
-2. Call navigator dispatcher with bead IDs + metadata:
-   ```
-   Task(subagent_type="navigator") with prompt:
-   "Route to the appropriate specialist for these beads: [IDs].
-   Bead metadata:
-   [paste full bd show output for each bead]"
-   ```
-3. Navigator auto-routes to survey (complex/multi-bead) or maintenance (simple/chore).
-4. Present the returned plan to the user.
+- Gather bead metadata: run `bd show <id>` for each selected bead.
+<!-- metrics:on -->
+- **If multiple beads were selected**, start coordinate-phase tracking BEFORE the navigator dispatch step below:
+  ```bash
+  "$(git rev-parse --show-toplevel)/.claude/hooks/token-tracking.sh" start --coordinate --beads <id1>,<id2>,... --session <session_id>
+  ```
+  Skip this for single-bead selection — go straight to navigator dispatch.
+<!-- /metrics:on -->
+- Call navigator dispatcher with bead IDs + metadata:
+  ```
+  Task(subagent_type="navigator") with prompt:
+  "Route to the appropriate specialist for these beads: [IDs].
+  Bead metadata:
+  [paste full bd show output for each bead]"
+  ```
+- Navigator auto-routes to survey (complex/multi-bead) or maintenance (simple/chore).
+- Present the returned plan to the user.
 
-**Step 3e — Claim and track.** After the plan is presented and user confirms:
+<!-- metrics:on -->
+**Step 3d.5 — Stop coordinate tracking.** Only if coordinate tracking was started during Step 3d (multi-bead case):
 
-0. For each bead: verify `bd state <id> triage` returns `ready` or has no triage label (legacy). If `backlog` or `triaged`, complete triage first per workflow.md.
-1. For each bead: `bd update <id> -s in_progress`
-2. If token tracking hooks are configured, start tracking: `"$(git rev-parse --show-toplevel)/.claude/hooks/token-tracking.sh" start <bead-id> <transcript-path>`
-3. Update session tracker: read `.claude/tmp/{session_id}.json` and add bead IDs to `worked_beads` array.
-4. Read ONLY the context files recommended by the navigator specialist in its output.
-5. Confirm: "Beads claimed, tracking active. Ready to implement."
+- Stop coordinate tracking AFTER the plan is presented and the user confirms:
+  ```bash
+  "$(git rev-parse --show-toplevel)/.claude/hooks/token-tracking.sh" stop --coordinate --session <session_id>
+  ```
+- Write one `worked_beads` entry per bead in the batch into `.claude/tmp/{session_id}.json` with:
+  - `phase: "coordinate"`
+  - `beads_in_scope: [all bead IDs]`
+  - `allocation_method: "equal_split"`
+
+  These entries record the shared planning cost across all beads in the batch (split equally at metrics-flush time at `/wrapup`).
+- Freeze `committed_beads` and `carryover_beads` arrays in the session tracker — they are the historical record of what was originally planned.
+<!-- /metrics:on -->
+
+**Step 3e — Claim and track.** After the plan is presented and user confirms (and coordinate tracking is stopped if applicable):
+
+- For each bead: verify `bd state <id> triage` returns `ready` or has no triage label (legacy). If `backlog` or `triaged`, complete triage first per workflow.md.
+- For each bead: `bd update <id> -s in_progress`
+<!-- metrics:on -->
+- If token tracking hooks are configured, start tracking: `"$(git rev-parse --show-toplevel)/.claude/hooks/token-tracking.sh" start --bead <bead-id> --phase plan --session <session_id>`
+- Update session tracker: read `.claude/tmp/{session_id}.json` and add bead IDs to `worked_beads` array (in addition to any coordinate entries from the Stop coordinate tracking step above).
+<!-- /metrics:on -->
+- Read ONLY the context files recommended by the navigator specialist in its output.
+- Confirm: "Beads claimed, tracking active. Ready to implement."
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-**Step 3d — Plan selected work.** After the user selects issues to work on:
-
-1. Gather issue details: run `gh issue view <number>` for each selected issue.
-2. Call navigator dispatcher with issue numbers + details:
-   ```
-   Task(subagent_type="navigator") with prompt:
-   "Route to the appropriate specialist for these issues: [numbers].
-   Issue details:
-   [paste full gh issue view output for each issue]"
-   ```
-3. Navigator auto-routes to survey (complex/multi-issue) or maintenance (simple/chore).
-4. Present the returned plan to the user.
-
-**Step 3e — Claim and track.** After the plan is presented and user confirms:
-
-1. For each issue: `gh issue edit <number> --add-label "in-progress"`
-2. If token tracking hooks are configured: `.claude/hooks/token-tracking.sh start <work-id> <transcript-path>`
-3. Update session tracker: read `.claude/tmp/{session_id}.json` and add issue numbers to `worked_beads` array.
-4. Read ONLY the context files recommended by the navigator specialist in its output.
-5. Confirm: "Issues claimed. Ready to implement."
-<!-- /tracker:github -->
 <!-- tracker:none -->
 **Step 3d — Plan selected work.** After the user selects work:
 
-1. Review available context (handoff notes, changelog, project docs) for the selected work.
-2. Call navigator dispatcher:
-   ```
-   Task(subagent_type="navigator") with prompt:
-   "Route to the appropriate specialist for this work: [description].
-   Context: [relevant handoff notes or prior session details]"
-   ```
-3. Present the returned plan to the user.
+- Review available context (handoff notes, changelog, project docs) for the selected work.
+<!-- metrics:on -->
+- **If multiple work items were selected**, start coordinate-phase tracking BEFORE the navigator dispatch step below (if token tracking hooks are configured). Skip for single-item selection.
+<!-- /metrics:on -->
+- Call navigator dispatcher:
+  ```
+  Task(subagent_type="navigator") with prompt:
+  "Route to the appropriate specialist for this work: [description].
+  Context: [relevant handoff notes or prior session details]"
+  ```
+- Present the returned plan to the user.
 
-**Step 3e — Begin work.** After the plan is presented and user confirms:
+<!-- metrics:on -->
+**Step 3d.5 — Stop coordinate tracking.** Only if coordinate tracking was started during Step 3d. Stop after plan is confirmed.
+<!-- /metrics:on -->
 
-1. If token tracking hooks are configured: `.claude/hooks/token-tracking.sh start <work-id> <transcript-path>`
-2. Update session tracker with work description.
-3. Read ONLY the context files recommended by the navigator specialist in its output.
-4. Confirm: "Ready to implement."
+**Step 3e — Begin work.** After the plan is presented and user confirms (and coordinate tracking is stopped if applicable):
+
+<!-- metrics:on -->
+- If token tracking hooks are configured, start plan-phase tracking.
+- Update session tracker with work description.
+<!-- /metrics:on -->
+- Read ONLY the context files recommended by the navigator specialist in its output.
+- Confirm: "Ready to implement."
 <!-- /tracker:none -->

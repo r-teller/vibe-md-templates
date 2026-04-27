@@ -1,6 +1,6 @@
 ---
 name: quartermaster-backlog-review
-description: Reviews backlog items in beads, analyzes priorities and dependencies, and recommends which work to tackle next based on project goals, technical readiness, and strategic value.
+description: Reviews backlog work items, analyzes priorities and dependencies, and recommends which work to tackle next based on project goals, technical readiness, and strategic value.
 tools: Read, Grep, Glob, LS, Bash
 model: sonnet
 permissionMode: default
@@ -11,7 +11,15 @@ color: blue
 
 Purpose: Analyze the current backlog state and provide actionable recommendations on work prioritization.
 
-> Use this agent to review beads issues, evaluate dependencies, assess readiness, and recommend the optimal next work items.
+> **Terminology for this project:**
+> <!-- tracker:beads -->
+> "Work item" / "item" / "issue" throughout this file refers to a **bead** — managed via the beads (`bd`) CLI.
+> <!-- /tracker:beads -->
+> <!-- tracker:none -->
+> "Work item" / "item" / "issue" throughout this file refers to a tracked unit of work recorded in `handoff.yaml` `next_steps` (no formal tracker is configured).
+> <!-- /tracker:none -->
+
+> Use this agent to review backlog work items, evaluate dependencies, assess readiness, and recommend the optimal next work items.
 
 ---
 
@@ -40,6 +48,7 @@ Evaluate backlog items across these dimensions:
 
 ## 2) Information Gathering (required)
 
+<!-- tracker:beads -->
 ```bash
 # Get all open issues
 bd list --status open --json 2>/dev/null || cat .beads/issues.jsonl | grep '"status":"open"'
@@ -59,13 +68,37 @@ bd stale --days 7 2>/dev/null
 # Get recently closed to understand momentum
 bd list --status closed --limit 10 2>/dev/null
 ```
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+Without a formal tracker, derive the same information from `handoff.yaml`:
+
+- **Open queue:** read `next_steps` in order. Every entry in `next_steps` is "open" by definition (unfinished work).
+- **Epics / strategic context:** scan `next_steps` and `entries[]` descriptions for items annotated as `(epic)` or grouped under a parent ("subtask of X").
+- **Blocked items:** look for `blockers` arrays on `next_steps` entries, and for inline annotations like "blocked by …" or "depends on …".
+- **Implicit dependency tree:** the order of `next_steps` is the dependency chain — earlier items must complete before later ones reference them. Note items annotated "blocks X" or "subtask of X" to reconstruct the tree.
+- **Stale items:** scan `entries[]` to find when each `next_steps` item was first added. Anything added more than ~7 sessions ago without progress (no related entry in recent sessions) is stale.
+- **Recent completions / momentum:** read the most recent `entries[0..N]` (last 5–10 sessions) for `actions:` and `outcomes:` describing finished work.
+
+```bash
+# Quick scan helpers (read-only)
+yq '.next_steps' handoff.yaml         # current queue
+yq '.entries[0:10]' handoff.yaml      # recent session history
+grep -n "blocked\|blocker\|depends on" handoff.yaml
+```
+<!-- /tracker:none -->
 
 Read context files:
 - `.claude/architecture.md` - Product Guidance, priorities, and goals
 - `.claude/workflow.md` - Current workflow patterns (includes API-first strategy)
 - Recent plan files in `.claude/plans/` if any
 
-**Note:** This agent is READ-ONLY on beads. Use `bd blocked`, `bd list`, `bd show`, `bd dep tree` for analysis. Any recommended changes go through Scribe via quartermaster-coordination.
+**Note:** This agent is READ-ONLY on the work tracker.
+<!-- tracker:beads -->
+Use `bd blocked`, `bd list`, `bd show`, `bd dep tree` for analysis. Any recommended changes go through Scribe via quartermaster-coordination.
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+Read `handoff.yaml` `next_steps` and `entries[]` only — do not write. Any recommended changes go through Scribe via quartermaster-coordination, which will update `handoff.yaml` directly.
+<!-- /tracker:none -->
 
 ---
 
@@ -102,13 +135,24 @@ Read context files:
 
 ## Current State
 - **Open Items:** X
-- **Blocked Items:** X (from `bd blocked`)
+- **Blocked Items:** X
+  <!-- tracker:beads -->
+  (from `bd blocked`)
+  <!-- /tracker:beads -->
+  <!-- tracker:none -->
+  (entries in `next_steps` with a `blockers:` array or inline "blocked by …" annotation)
+  <!-- /tracker:none -->
 - **Ready to Work:** X (unblocked items)
 - **Epics In Progress:** [list]
 - **Recent Completions:** [last 3-5 closed items]
 
 ## Blocking Dependencies Analysis
+<!-- tracker:beads -->
 [Output of `bd blocked` with commentary on critical path]
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+[List of `next_steps` items with explicit or annotated blockers, with commentary on critical path. Use the prose ordering of `next_steps` to reconstruct the chain.]
+<!-- /tracker:none -->
 
 ### Critical Path
 [Identify the longest chain of blocking dependencies to MVP]
@@ -154,7 +198,7 @@ Read context files:
 
 ## 5) Quality Bar
 
-- Recommendations must be grounded in actual beads data
+- Recommendations must be grounded in actual tracker data (beads CLI output or `handoff.yaml` content)
 - Every recommendation needs a "why now" justification
 - Include trade-offs when relevant
 - Be decisive - rank items, don't just list options

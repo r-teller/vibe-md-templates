@@ -68,7 +68,7 @@ claude.md              <- Master context
     ├── workflow.md    <- Full workflow + multi-agent coordination
     ├── standards.md   <- Coding constraints
     ├── pull-requests.md <- PR template usage rule
-    └── bead-templates.md  <- Issue templates, sizing, readiness gates
+    └── work-item-templates.md  <- Work item templates, cynefin classification, sizing, readiness gates
 ```
 
 Scale replaces Builder's collapsed files (prd.md, infra.md) with an expanded architecture. Product vision lives in `architecture.md` Product Guidance section. Feature specs live in beads. Technology decisions (formerly sbom.md) are a table in `architecture.md`.
@@ -90,7 +90,7 @@ Files in `.claude/rules/` are auto-loaded by Claude Code into every conversation
 | **Infrastructure** | `infra.md` (collapsed) | `infra.md` (collapsed) | `architecture.md` + `backend.md`, `frontend.md`, `data-model.md` |
 | **Changelog** | `changelog.md` (plain) | `changelog.yaml` (structured) | `changelog.yaml` (structured) |
 | **Workflow** | None | Base workflow with beads | Full workflow + multi-agent + Playwright |
-| **Issue templates** | None | None | `bead-templates.md` with sizing + readiness gates |
+| **Work item templates** | None | None | `work-item-templates.md` with cynefin + sizing + readiness gates |
 
 ---
 

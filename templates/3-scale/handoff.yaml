@@ -19,6 +19,9 @@ template_entry:
     - "bead-id: what to do next, in priority order"
   epic_progress: "epic-id XX% → YY%"
   commits: ["abc1234", "def5678"]
+  # <!-- metrics:on -->
+  # token_usage references metrics.jsonl for detailed per-bead data;
+  # handoff only lists which beads were tracked. Omit for ad-hoc sessions.
   token_usage:
     total_output: 0
     beads:
@@ -26,5 +29,6 @@ template_entry:
         type: "feature"
         planning: {output: 0, turns: 0}
         implementation: {output: 0, forecast: 0, turns: 0}
+  # <!-- /metrics:on -->
 
 entries: []

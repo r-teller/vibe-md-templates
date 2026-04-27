@@ -86,25 +86,6 @@ If present, include the values. If missing, use `??` for both.
 
 For each ready bead, read its description from `bd show` and map to context files:
 <!-- /tracker:beads -->
-<!-- tracker:github -->
-### Step 3 — Work Item State
-
-```bash
-gh issue list --state open --label "in-progress" --json number,title,labels
-gh issue list --state open --label "ready" --json number,title,labels,milestone
-gh issue list --state open --label "epic" --json number,title,body
-```
-
-### Step 4 — Effort Estimates
-
-For each ready issue, run `gh issue view <number>` and look for effort estimates in the issue body.
-
-If present, include the values. If missing, use `??`.
-
-### Step 5 — Context File Mapping
-
-For each ready issue, read its body and map to context files:
-<!-- /tracker:github -->
 <!-- tracker:none -->
 ### Step 3 — Work Status
 

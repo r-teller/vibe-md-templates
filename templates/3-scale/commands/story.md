@@ -24,7 +24,7 @@ You must:
 - Help clarify the scope and purpose of the new feature
 - Help the user articulate who the feature is for, what action they take, and why it matters
 - Convert their responses into **cleanly written feature descriptions**
-- **Create beads** using `bd create` with the stub template from `rules/bead-templates.md`
+- **Create work items** using the stub template from `rules/work-item-templates.md` (`bd create` for beads; for `none`, append a structured entry to `handoff.yaml` `next_steps`)
 
 ## Conversation Questions
 
@@ -40,11 +40,17 @@ Keep it light, supportive, and collaborative.
 ## Implementation Process
 
 1. Start by reading `.claude/architecture.md` (Product Guidance section) for project context
-2. Read `rules/bead-templates.md` for the stub template format
+2. Read `rules/work-item-templates.md` for the stub template format
 3. Have a conversational back-and-forth with the user to understand their new feature(s)
 4. Once you have enough information, generate the feature descriptions
-5. Create beads for each feature using the stub template: `bd create "<feature title>" --label feature`
-6. Fill in the stub template fields for each bead (from `rules/bead-templates.md`)
-7. Confirm with the user that the beads have been created
+5. Create one work item per feature using the stub template:
+<!-- tracker:beads -->
+   `bd create "<feature title>" --label feature`
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+   Append a stub entry to `handoff.yaml` `next_steps` with the feature title and stub-template fields.
+<!-- /tracker:none -->
+6. Fill in the stub template fields for each work item (from `rules/work-item-templates.md`)
+7. Confirm with the user that the work items have been created
 8. Offer quartermaster review: "Want me to run `/quartermaster` to check technical feasibility and identify integration concerns?"
 9. Ask if they want to shape another feature or start building

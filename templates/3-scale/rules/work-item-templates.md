@@ -1,23 +1,33 @@
-# Bead Templates
+# Work Item Templates
 
-Purpose: Standardized templates for feature, bug, chore, epic, and decision (spike) beads. Each section has a **contract** defining its purpose, required content, what's "not sufficient", and a concrete example. Templates must be filled before a bead can reach `triage:ready`.
+Purpose: Standardized templates for feature, bug, chore, epic, and decision (spike) work items. Each section has a **contract** defining its purpose, required content, what's "not sufficient", and a concrete example. Templates must be filled before an item can reach `triage:ready`.
+
+> **Terminology for this project:**
+> <!-- tracker:beads -->
+> "Work item" / "item" throughout this file refers to a **bead** — managed via the beads (`bd`) CLI.
+> <!-- /tracker:beads -->
+> <!-- tracker:none -->
+> "Work item" / "item" throughout this file refers to a tracked unit of work recorded in `handoff.yaml` `next_steps` and commit messages (no formal tracker is configured).
+> <!-- /tracker:none -->
+>
+> The classification framework (cynefin, sizing, persona, readiness) and templates are universal. Where commands or behavior differ between beads and a no-tracker setup, this file uses `<!-- tracker:beads -->` / `<!-- tracker:none -->` blocks. The bootstrap script strips the inactive blocks during project setup.
 
 ---
 
 ## Type Classification Guide
 
-Every bead must have a type assigned during triage. The `task` type is for quick capture only — all beads should be reclassified before reaching `triage:ready`.
+Every work item must have a type assigned during triage. The `task` type is for quick capture only — all items should be reclassified before reaching `triage:ready`.
 
 | Type | When to Use | Template | Example |
 |------|-------------|----------|---------|
 | **feature** | Adds new user-facing capability | Small/Medium/Large | Add search filters, notification center |
 | **bug** | Fixes broken behavior | Bug | Null pointer in list endpoint |
 | **chore** | Maintenance: setup, config, tests, upgrades, refactors, audits | Chore | Upgrade dependency CVE, add CI pipeline, add unit tests |
-| **epic** | Groups related beads into a cohesive deliverable | Epic | Epic: User Dashboard |
+| **epic** | Groups related items into a cohesive deliverable | Epic | Epic: User Dashboard |
 | **decision** | Investigates architectural uncertainty, produces recommendation (spike) | Decision (Spike) | Evaluate caching strategy, auth provider selection |
-| **task** | Quick capture only — reclassify during triage | None | `bd todo add "look into X"` |
+| **task** | Quick capture only — reclassify during triage | None | quick capture (`bd todo add "..."` for beads, or a brief note in handoff.yaml for none) |
 
-**Triage rule:** No bead should remain `type: task` after triage. Reclassify to feature, bug, chore, or decision based on the work involved. If it produces a deliverable the user sees, it's a feature. If it fixes something broken, it's a bug. If it's maintenance or operational work, it's a chore. If it investigates an open question and produces a recommendation, it's a decision.
+**Triage rule:** No item should remain `type: task` after triage. Reclassify to feature, bug, chore, or decision based on the work involved. If it produces a deliverable the user sees, it's a feature. If it fixes something broken, it's a bug. If it's maintenance or operational work, it's a chore. If it investigates an open question and produces a recommendation, it's a decision.
 
 ---
 
@@ -33,15 +43,24 @@ Every bead must have a type assigned during triage. The `task` type is for quick
 
 **Cross-cutting exception:** Changes that touch shared infrastructure (auth middleware, event bus, schema registries, plugin systems) always size as Medium+ due to contract dependencies.
 
-**Decomposition rule:** If estimated turns exceed 120 or file count exceeds 20, the bead **must** be decomposed into smaller beads under an epic before implementation. A single bead should represent work completable in one focused session. Use the Epic template to create the parent, then create child beads at Small/Medium/Large size. If scope is uncertain, create a Spike first to de-risk before decomposing.
+**Decomposition rule:** If estimated turns exceed 120 or file count exceeds 20, the item **must** be decomposed into smaller items under an epic before implementation. A single item should represent work completable in one focused session. Use the Epic template to create the parent, then create child items at Small/Medium/Large size. If scope is uncertain, create a Spike first to de-risk before decomposing.
 
-**Label requirement:** Every bead must have a `size:small`, `size:medium`, or `size:large` label applied via `bd label add <id> size:<tier>`. This enables filtering and effort reporting.
+**Label requirement:** Every work item must have a `size:small`, `size:medium`, or `size:large` label.
+
+<!-- tracker:beads -->
+Apply via `bd label add <id> size:<tier>`.
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+Track size in the work item's description or a project board column. There is no automated label enforcement.
+<!-- /tracker:none -->
+
+This enables filtering and effort reporting.
 
 ---
 
 ## Persona Definitions
 
-Every bead must identify its intended audience. This drives acceptance criteria framing, UAT scenarios, and enables filtering via `persona:*` labels.
+Every work item must identify its intended audience. This drives acceptance criteria framing, UAT scenarios, and enables filtering via `persona:*` labels.
 
 | Persona | Slug (for labels) | Description |
 |---------|--------------------|-------------|
@@ -52,30 +71,209 @@ Every bead must identify its intended audience. This drives acceptance criteria 
 | **API Consumer** | `persona:api-consumer` | External integrator using the API programmatically. |
 
 **Rules:**
-- Every bead gets 1+ `persona:*` labels matching the audiences above
+- Every work item gets 1+ `persona:*` labels matching the audiences above
 - Primary persona listed first in the description section
 - Each persona listed must have at least one AC item under its heading
-- System-only beads (pipeline/infra) use `System` or `Developer`
+- System-only items (pipeline/infra) use `System` or `Developer`
+
+---
+
+## Cynefin Domain Classification (Agentic Execution Context)
+
+Every work item must be classified into a Cynefin domain during triage. In an agentic development context, domains map to **specification completeness, unknowns, blast radius, and scope of change** rather than organizational complexity. The classification drives how much guardrailing an item needs before an agent session can safely execute it.
+
+The purpose of classification is not descriptive. It is operational: it defines what kind of execution is safe.
+
+### Fast Path
+
+Use this shorthand first:
+
+- **Disorder**: The item does not contain enough detail to classify safely. Enrich first.
+- **Clear**: Spec is complete, path is known, one existing pattern applies, and wrong output is quickly caught.
+- **Complicated**: Spec is complete, but safe execution requires significant context loading or expert pattern matching.
+- **Complex**: Known unknowns exist. The item must produce findings that reshape downstream work.
+- **Chaotic**: Unknowns or wrong assumptions would create high-blast-radius damage. Decompose before execution.
+
+### Domain Definitions
+
+| Domain | Slug | Agent Interpretation | Response Model |
+|--------|------|---------------------|----------------|
+| **Clear** | `cynefin:clear` | Spec is complete. Agent follows one established pattern. No material design decisions remain. Wrong output is quickly caught by tests, lint, or obvious review. | Execute directly. No exploration needed. |
+| **Complicated** | `cynefin:complicated` | Spec is complete, but safe execution requires loading substantial context across multiple files, layers, or contracts before acting. The path is knowable, but not obvious. | Read context first, then execute safely. Agent must understand all referenced files before editing any. |
+| **Complex** | `cynefin:complex` | **Known unknowns exist.** The item cannot be completed safely without first producing findings, validating assumptions, or resolving an open decision. Those findings may reshape downstream items. | Probe first, capture findings, then re-scope or decompose. Primary output is findings, validated assumptions, or a branch-level prototype. |
+| **Chaotic** | `cynefin:chaotic` | **Wrong assumptions would create high-blast-radius damage**, or the execution surface is too wide for safe single-pass agent execution. The danger is not urgency; it is an agent confidently acting on a flawed mental model where recovery is expensive. | Do not assign to an unsupervised agent session. Decompose before execution (see Chaotic Response Model below). |
+| **Disorder** | `cynefin:disorder` | The item cannot be classified because it lacks enough detail. An agent session would fill gaps with hallucinated assumptions. This is the most dangerous state because it can look ready while being under-specified. | Block from execution. Enrich until classifiable. Cannot advance past `triage:backlog`. |
+
+### Clear with Contract Risk
+
+Some items are mechanically simple but touch shared contracts: migrations, CHECK constraints, shared types, route signatures, protocol definitions, or base classes.
+
+These remain `cynefin:clear` **only if every contract value and required literal is explicitly spelled out in the item description** — the agent is copying, not deciding.
+
+They become `cynefin:complicated` when the agent must derive contract details from surrounding code, docs, or behavior.
+
+### Classification Decision Tree
+
+**Precedence:**
+1. Disorder overrides all — if the item lacks enough detail to classify, stop here.
+2. If unresolved upstream findings are required, do not classify as Clear or Complicated.
+3. Complex overrides the blast-radius matrix when known unknowns exist.
+4. Use blast radius to distinguish Clear / Complicated / Chaotic only after the above are ruled out.
+
+Apply in order. Stop at the first match:
+
+1. **Can you identify specific gaps in the description that the agent would need to invent answers for?** If you can't tell → `disorder`. If no gaps, continue to Q3.
+2. **Does the item depend on upstream findings (spike, decision, research item) that haven't been captured yet?** Check for phrases like:
+   - "depends on spike"
+   - "per investigation"
+   - "TBD after research"
+   - "after decision item closes"
+   - "based on findings from X"
+   If yes AND the upstream is still open → the item cannot be classified as `cynefin:clear` or `cynefin:complicated`. Classify as if the dependent sections were blank. A detailed spec built on unresolved assumptions is not a detailed spec. Findings captured in upstream comments or descriptions do not satisfy this check — they must be copied into *this* item's description or explicitly stubbed with bounded assumptions. The test is: can a fresh session classify this item without reading any other item?
+3. **If the agent guesses wrong on any gaps, does the damage cascade?** (Bad migration, broken shared contract, roughly 3+ downstream items affected, irreversible external state) → `chaotic`. Decompose or add human gate.
+4. **Do the gaps require producing findings that reshape other items?** (Format discovery, architectural decision, approach evaluation) → `complex`. Must use spike/decision template or have explicit fallback plan.
+5. **Is the spec complete but requires loading significant context (roughly 5+ files, cross-layer contracts, pattern matching against reference implementations) before the agent can execute safely?** → `complicated`.
+6. **Can a fresh agent session execute this cold from the item's description alone, following one existing pattern, with wrong output caught by tests and rollback trivial?** → `clear`.
+
+### Blast Radius Assessment
+
+The key distinction between Complicated and Chaotic is not effort. It is **cost of being wrong**.
+
+Assess blast radius using two dimensions: cascade scope AND change surface area.
+
+**Contract-bearing files** are files that define an interface consumed by other code: migrations, schemas, protocol/base classes, API route signatures, shared type definitions. Stub files, test files, documentation, and seed content are **non-contract** and don't count toward the matrix. When in doubt, ask: "if this file is wrong, does anything else break?"
+
+**Hard rule:** Always use contract-bearing file count, never total file count, for blast-radius classification. An item touching 30 stub files and 0 contracts is clear. An item touching 10 total files with 8 contracts is complicated or chaotic depending on cascade scope.
+
+#### Cascade Scope
+
+| Cascade | Indicator | Domain Implication |
+|---|---|---|
+| **Contained** | Wrong output breaks only this item's tests. Git reset fully reverses. | Clear or Complicated — safe for agent execution |
+| **Local** | Wrong output breaks 1-2 adjacent items or requires a follow-up fix commit. | Complicated — agent can execute but review before merge |
+| **Wide** | Wrong migration, wrong shared contract, wrong data shape consumed by 3+ items. Reversal requires counter-migration or multi-file fixup. | Chaotic — decompose, add human gate, or promote to spike first |
+
+#### Change Surface Area
+
+Thresholds below are heuristics, not hard cutoffs. The number of contract-bearing files and layers touched amplifies blast radius. A spec gap in a 3-file item is recoverable; the same gap in a 15-file item compounds across every file that built on the wrong assumption.
+
+| Contract-Bearing Files | Layers Touched | Risk Amplifier |
+|---|---|---|
+| 1-3 | 1 | Low — wrong assumption affects a small surface. Easy to review and revert. |
+| 4-10 | 2 | Medium — wrong assumption in layer 1 propagates to layer 2. Agent may build internally-consistent-but-wrong code across both layers. |
+| 10+ | 3+ | High — wrong assumption in the data model cascades through API, service, and frontend. Each layer reinforces the error. Review cost scales non-linearly. |
+
+**Combined assessment:** Use this matrix only after ruling out Disorder and Complex. An item's effective risk is `cascade scope × change surface area`:
+
+```
+                  Contract-Bearing Files
+                  1-3      4-10      10+
+Cascade  ┌────────┬─────────┬─────────┐
+Contained│ clear  │ complic.│ complic.│
+         ├────────┼─────────┼─────────┤
+Local    │complic.│ complic.│ CHAOTIC │
+         ├────────┼─────────┼─────────┤
+Wide     │complic.│ CHAOTIC │ CHAOTIC │
+         └────────┴─────────┴─────────┘
+```
+
+Tie-breaker: when deciding between Complicated and Chaotic, classify by the cost of being wrong, not the effort required to do the work.
+
+### Chaotic Response Model
+
+Chaotic items cannot reach `triage:ready`. They must be decomposed first.
+
+**Chaotic should be rare.** Before classifying an item as chaotic, verify it isn't better classified as disorder (under-specified — enrich it) or complex (unresolved discovery — spike it). In practice, most items that initially appear chaotic turn out to be disorder once you check for missing file paths, or complicated once you count contract-bearing files instead of total files.
+
+The decomposition strategy depends on the *source* of chaos:
+
+**Chaotic from size** (wide cascade × high file count, but spec is complete): Decompose by layer or component boundary into roughly 2-4 complicated items. Each child should touch one layer and stay under roughly 10 contract-bearing files. No spike needed — the knowledge exists, the scope is just too wide for safe single-pass execution. Human review required before merge.
+
+**Chaotic from gaps** (unknown unknowns × high file count): Decompose into a Complex probe (spike) that resolves the unknowns, then Complicated implementation items. Do not start implementation until the probe completes.
+
+### Disorder Exit Criteria
+
+Before reclassifying out of disorder, the item must have:
+- Changes Needed section with file paths (if implementation work)
+- A clear approach or decomposition plan (if scope is uncertain)
+- All upstream dependencies resolved or explicitly stubbed
+- Any findings from referenced spikes/decisions copied into this item's description
+
+If only file paths are missing, a single enrichment pass (grep the codebase, fill Changes Needed) is sufficient. If the approach itself is unclear, a planning session or spike is needed first.
+
+Disorder is not about what the *team* knows — it's about what the *item description contains*. If the knowledge exists but isn't in the description, the item is in disorder.
+
+### Examples
+
+**Clear:** A migration adds a CHECK constraint. The item description includes exact table name, column name, allowed values, reference migration, and test updates. The agent is copying explicit values, not deriving them. → `cynefin:clear`
+
+**Complicated:** A new service implementation follows an existing pattern but requires coordinated edits across config, service layer, serializer, API wiring, and integration tests. The description names every file and the reference implementation. → `cynefin:complicated`
+
+**Complex:** An item says "implement field mapping after determining source field semantics" and the field semantics are not yet known. The work must first produce findings that determine the implementation shape. → `cynefin:complex`
+
+**Disorder:** An item has polished AC and a clear description but does not name the files to change, does not capture upstream findings it references, and does not specify which pattern to follow. It looks complete but requires invention. → `cynefin:disorder`
+
+**Chaotic:** An item proposes a migration plus shared schema, service, and API changes across many downstream consumers. The spec is mostly complete, but a wrong assumption would require counter-migration and multi-layer repair. Blast radius is too high for safe execution in a single pass. → `cynefin:chaotic`
+
+### Label Application
+
+<!-- tracker:beads -->
+```bash
+# Apply during triage, after type and size classification
+bd label add <id> cynefin:complicated
+
+# Reclassify when new information changes the domain
+bd label remove <id> cynefin:complicated
+bd label add <id> cynefin:complex
+bd comments add <id> "Cynefin reclassified: complicated → complex. Reason: spike findings invalidated the assumed API shape; Changes Needed now has open questions."
+```
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+With no formal tracker, record cynefin classification in the work item's description and document reclassifications in commit messages or session handoff notes.
+<!-- /tracker:none -->
+
+### Domain-Specific Triage Expectations
+
+| Domain | Template Expectation | Effort Confidence | Agent Guardrails |
+|--------|---------------------|-------------------|-----------------|
+| **Clear** | Full template, all sections concrete | High — use historical averages | None — execute freely |
+| **Complicated** | Full template, Changes Needed names specific files + patterns | Medium — historical avg × 1.2-1.5x | Read all referenced files before editing. Review before merge. |
+| **Complex** | Decision/Spike template; features need Scope Boundaries + time box or fallback | Low — range estimate, cite uncertainty | Primary output is findings, validated assumptions, or a branch-level prototype. Do not merge production implementation until unknowns are resolved. |
+| **Chaotic** | Cannot reach `triage:ready`. Decompose into smaller items first. | N/A — forecast after decomposition | Not safe for unsupervised agent execution. Requires decomposition and human checkpoint. |
+| **Disorder** | Stub only. Cannot advance past `triage:backlog`. | N/A — cannot estimate | Block from execution entirely. |
+
+### Domain Transitions
+
+Items move between domains as work progresses:
+
+- **Disorder → any**: Enough detail is added to classify safely. Always the first transition.
+- **Chaotic → Complex + Complicated**: Decompose into probe (complex) + implementation (complicated), or split by layer into smaller complicated items.
+- **Complex → Complicated**: Spike completes, findings captured. Child items start as complicated.
+- **Complicated → Complex**: Mid-implementation discovery invalidates the approach. Pause, reclassify, spike.
+- **Clear → Complicated**: A supposedly mechanical change reveals hidden contract derivation, hidden dependencies, or cross-layer coupling.
+
+Log every transition (with the reason) on the work item — `bd comments add` for beads, or a description note for `none`. This builds a learning corpus for improving classification accuracy over time.
 
 ---
 
 ## Triage State Progression
 
-When stubbing out an entire backlog upfront (e.g., populating a new project with all planned features), beads move through three triage states as detail accumulates. **Not every bead needs to be fully spec'd at creation time.**
+When stubbing out an entire backlog upfront (e.g., populating a new project with all planned features), items move through three triage states as detail accumulates. **Not every item needs to be fully spec'd at creation time.**
 
 | Triage State | When | What's required | TBDs allowed? |
 |---|---|---|---|
 | **`backlog`** | Initial stubbing — you know this work exists but details depend on earlier phases | Stub template: Title + Summary + Persona + Phase | Yes — expected and normal |
-| **`triaged`** | Shaped — earlier phases have landed enough decisions to size and sequence this | Summary filled, dependencies mapped, size estimated, type classified | Some — in implementation details only |
+| **`triaged`** | Shaped — earlier phases have landed enough decisions to size and sequence this | Summary filled, **dependencies formalized (graph for beads via `bd dep add`; not just prose)**, size estimated, type classified | Some — in implementation details only |
 | **`ready`** | Fully spec'd — a fresh session can implement this cold | Full template, no TBDs, passes self-sufficiency test | No — all sections complete |
 
 ### How it works in practice
 
-1. **Project kickoff:** Stub all known work as `backlog` beads using the Stub Template below. Group into phases on the parent epic.
-2. **Phase boundaries:** As Phase N completes, review Phase N+1 beads. Enrich with decisions that just landed. Promote to `triaged` when sized.
-3. **Sprint planning:** Pull `triaged` beads, fill remaining sections, run the Readiness Checklist. Promote to `ready`.
-4. **Implementation:** Only claim `ready` beads. If a bead isn't ready, enrich it — don't start guessing.
+1. **Project kickoff:** Stub all known work as `backlog` items using the Stub Template below. Group into phases on the parent epic.
+2. **Phase boundaries:** As Phase N completes, review Phase N+1 items. Enrich with decisions that just landed. Promote to `triaged` when sized.
+3. **Sprint planning:** Pull `triaged` items, fill remaining sections, run the Readiness Checklist. Promote to `ready`.
+4. **Implementation:** Only claim `ready` items. If an item isn't ready, enrich it — don't start guessing.
 
+<!-- tracker:beads -->
 ```bash
 # Stub phase — create with minimal info
 bd create "User notification preferences" --type feature --parent <epic-id>
@@ -90,12 +288,16 @@ bd set-state <id> triage=triaged
 bd update <id> --acceptance "- [ ] GET /preferences returns current settings\n- [ ] PUT /preferences updates and persists"
 bd set-state <id> triage=ready
 ```
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+With no formal tracker, treat triage states as conventions in your prose work item: list the work, mark it as backlog/triaged/ready in your tracking doc, and progress it as you go. Dependencies live in handoff.yaml `next_steps` or in commit messages.
+<!-- /tracker:none -->
 
 ---
 
 ## Stub Template
 
-Use this when populating a backlog upfront. Intentionally minimal — just enough to capture intent and sequence. Beads created with this template start at `triage:backlog`.
+Use this when populating a backlog upfront. Intentionally minimal — just enough to capture intent and sequence. Items created with this template start at `triage:backlog`.
 
 ```text
 ## Summary
@@ -106,7 +308,7 @@ Primary: [End User | Administrator | Developer | System]
 
 ## Phase
 [Which phase/epic this belongs to and rough sequencing.]
-Depends on: [list bead IDs or "Phase 1 completion" — or "none" if independent]
+Depends on: [list item IDs or "Phase 1 completion" — or "none" if independent]
 
 ## Open Questions
 - [What needs to be decided before this can be fully spec'd?]
@@ -124,7 +326,7 @@ Depends on: [list bead IDs or "Phase 1 completion" — or "none" if independent]
 
 ### Summary
 > **Purpose:** Establish what's being built and why in one glance.<br>
-> **Required:** What the feature does + why it's needed. Reference prior art or bead that prompted it.<br>
+> **Required:** What the feature does + why it's needed. Reference prior art or the prompting work item that triggered it.<br>
 > **Not sufficient:** Just a title restatement ("Add the thing")<br>
 
 **Example:**
@@ -136,7 +338,7 @@ which needs count-on-load.
 
 ### Persona
 > **Purpose:** Identify who this feature/fix is for so AC and UAT are framed correctly.<br>
-> **Required:** Primary persona + optional secondary. Must match `persona:*` labels on the bead.<br>
+> **Required:** Primary persona + optional secondary. Must match `persona:*` labels on the item.<br>
 > **Not sufficient:** Omitting this section or writing "everyone"<br>
 
 **Example:**
@@ -176,15 +378,20 @@ Secondary: System (background job uses item_count for digest emails)
 
 ### Effort Forecast
 > **Purpose:** Enable planning and track estimation accuracy over time.<br>
-> **Required:** Estimated turns, output tokens, confidence level, and rationale citing a comparable bead or breakdown.<br>
-> **Not sufficient:** "Should be quick" or turns without rationale.<br>
+> **Required:** Per-phase breakdown (plan / implement / test, plus discover/fix when applicable), each with turns and output tokens and a one-line rationale; a Total line summing the phases; and a confidence level.<br>
+<!-- metrics:on -->
+> Consult `.claude/metrics.jsonl` for per-phase historical averages by issue_type and issue_size — see the jq query in `workflow-execution.md` → Verify Effort Forecast.<br>
+<!-- /metrics:on -->
+> **Not sufficient:** "Should be quick"; a single combined turn count with no phase breakdown; phases without rationale; total that doesn't match the sum of phases.<br>
+> **Why per-phase:** The token-tracking hook records per-phase actuals; comparing a single-number forecast against per-phase actuals (or vice versa) produces misleading 3-25× false-overrun signals. Per-phase forecasts that sum to a total give clean apples-to-apples comparison.<br>
 
 **Example:**
 ```
-- Estimated turns: ~12
-- Estimated output tokens: ~800
-- Confidence: medium (comparable beads exist)
-- Rationale: Similar to PROJ-98 (schema fix, 2 files, ~10 turns actual)
+- Plan: ~3 turns, ~1500 tokens (read 2 files for context)
+- Implement: ~8 turns, ~3500 tokens (similar to proj-x08.3 — schema fix, 2 files)
+- Test: ~2 turns, ~600 tokens (pytest only, low iteration risk)
+- Total: ~13 turns, ~5600 tokens
+- Confidence: medium (comparable prior items exist; impl phase historical avg was 7.5t / 4573 tok)
 ```
 
 ---
@@ -233,7 +440,7 @@ Errors: 404 (project not found), 403 (write access required), 422 (validation)
 
 **Example:**
 ```
-- Not in scope: Bulk milestone import (separate bead)
+- Not in scope: Bulk milestone import (separate work item)
 - Not in scope: Gantt chart visualization (deferred to PROJ-XXXX)
 - Deferred: Export to CSV
 ```
@@ -270,7 +477,7 @@ Errors: 404 (project not found), 403 (write access required), 422 (validation)
 *Includes all Medium sections, plus the following. Existing Medium sections are expanded:*
 
 ### Summary (expanded)
-> **Required (large):** Also include context on why this approach was chosen over alternatives, and reference any prior beads that were reverted or superseded.<br>
+> **Required (large):** Also include context on why this approach was chosen over alternatives, and reference any prior items that were reverted or superseded.<br>
 
 **Example:**
 ```
@@ -413,7 +620,7 @@ Design decisions:
 
 ### Deferred Work
 > **Purpose:** Explicitly list future work that depends on this feature but is out of scope.<br>
-> **Required:** Each item with bead ID (or "create bead") and one-line description. Note what can be reused.<br>
+> **Required:** Each item with work item ID (or "create new item") and one-line description. Note what can be reused.<br>
 > **Not sufficient:** Omitting this section when there's obvious follow-on work.<br>
 
 **Example:**
@@ -550,15 +757,20 @@ Return task fields as null/defaults in response. Do NOT fix in aggregator
 
 ### Effort Forecast
 > **Purpose:** Enable planning -- bugs have higher uncertainty than features.<br>
-> **Required:** Turns, tokens, confidence (note: bugs often have wider ranges), rationale.<br>
-> **Not sufficient:** "Should be quick"<br>
+> **Required:** Per-phase breakdown (plan / implement / test, plus discover when root cause is uncertain), each with turns and output tokens, plus a Total line. Bug ranges should widen the test phase to account for fix-iterations.<br>
+<!-- metrics:on -->
+> Consult `.claude/metrics.jsonl` for per-phase historical averages — see jq query in `workflow-execution.md`.<br>
+<!-- /metrics:on -->
+> **Not sufficient:** "Should be quick"; single combined turn count; total that doesn't match the sum.<br>
 
 **Example:**
 ```
-- Estimated turns: ~8-15
-- Estimated output tokens: ~600
+- Plan: ~2 turns, ~1000 tokens (read failing test + suspected file)
+- Discover: ~3 turns, ~1500 tokens (verify root cause hypothesis if needed; otherwise 0)
+- Implement: ~5-8 turns, ~2500 tokens (null guard, 2-3 files; similar to PROJ-112 ~10 turns)
+- Test: ~3-5 turns, ~1000 tokens (regression test + pytest; allow for 1-2 fix iterations)
+- Total: ~13-18 turns, ~6000 tokens
 - Confidence: medium-high (stack trace is clear, but need to verify no other callers)
-- Rationale: Similar to PROJ-112 (null guard fix, 2-3 files, ~10 turns actual)
 ```
 
 ---
@@ -621,28 +833,31 @@ Secondary: System (eliminates deprecated endpoint from routing)
 
 ### Effort Forecast
 > **Purpose:** Enable planning.<br>
-> **Required:** Turns, tokens, confidence, rationale.<br>
-> **Not sufficient:** "Should be quick"<br>
+> **Required:** Per-phase breakdown (plan / implement / test), each with turns and output tokens, plus a Total line. Chores often skim on plan (low context-loading) and test (mostly type-check or grep verification).<br>
+<!-- metrics:on -->
+> See `workflow-execution.md` → Verify Effort Forecast for the per-phase jq query.<br>
+<!-- /metrics:on -->
+> **Not sufficient:** "Should be quick"; single combined turn count; total that doesn't match the sum.<br>
 
 **Example:**
 ```
-- Estimated turns: ~10
-- Estimated output tokens: ~500
+- Plan: ~2 turns, ~800 tokens (skim affected files)
+- Implement: ~6 turns, ~2500 tokens (5 files, all deletions; comparable to PROJ-95.3 ~12 turns)
+- Test: ~2 turns, ~600 tokens (grep + tsc/pytest, no fix iterations expected)
+- Total: ~10 turns, ~3900 tokens
 - Confidence: high (purely removal, no new logic)
-- Rationale: 5 files, all deletions, no behavioral changes. Comparable to
-  PROJ-95.3 enum cleanup (~12 turns actual).
 ```
 
 ---
 
 ## EPIC Template — Section Contracts
 
-Epics are parent beads that group related work into a cohesive deliverable. They are **not** directly implementable — all work happens in child beads.
+Epics are parent items that group related work into a cohesive deliverable. They are **not** directly implementable — all work happens in child items.
 
 ### Summary
 > **Purpose:** Define the initiative and its business value at a glance.<br>
 > **Required:** What capability is being delivered, why it matters, and how it relates to the product vision. Reference any prior epics or decisions that led to this one.<br>
-> **Not sufficient:** Just a title restatement or a list of child beads.<br>
+> **Not sufficient:** Just a title restatement or a list of child items.<br>
 
 **Example:**
 ```
@@ -667,8 +882,8 @@ Secondary: Developer (notification engine is extensible for future channel types
 
 ### Success Criteria
 > **Purpose:** Define "done" for the epic — when can it be closed?<br>
-> **Required:** 3-6 measurable outcomes that indicate the epic is complete. These are higher-level than individual bead ACs. Include both functional and non-functional criteria where applicable.<br>
-> **Not sufficient:** "All child beads are closed" (that's a tautology). Vague goals like "notifications work."<br>
+> **Required:** 3-6 measurable outcomes that indicate the epic is complete. These are higher-level than individual child item ACs. Include both functional and non-functional criteria where applicable.<br>
+> **Not sufficient:** "All child items are closed" (that's a tautology). Vague goals like "notifications work."<br>
 
 **Example:**
 ```
@@ -681,8 +896,8 @@ Secondary: Developer (notification engine is extensible for future channel types
 ```
 
 ### Decomposition
-> **Purpose:** Outline the child beads and their sequencing so the full scope is visible.<br>
-> **Required:** List of child beads (or planned beads) grouped by phase/convoy if applicable. Note dependencies between children. If children don't exist yet, describe them with enough detail to create.<br>
+> **Purpose:** Outline the child items and their sequencing so the full scope is visible.<br>
+> **Required:** List of child items (or planned items) grouped by phase/convoy if applicable. Note dependencies between children. If children don't exist yet, describe them with enough detail to create.<br>
 > **Not sufficient:** No children listed. Or children listed without dependency/sequencing information.<br>
 
 **Example:**
@@ -734,13 +949,20 @@ Secondary: Developer (notification engine is extensible for future channel types
 
 ## DECISION (Spike) Template — Section Contracts
 
-Use `bd create -t decision` for spikes. The `decision` type maps to Architecture Decision Records (ADR). Add a `spike` label for filtering: `bd label add <id> spike`.
+Use a `decision` type for spikes — they map to Architecture Decision Records (ADR). Add a `spike` label for filtering.
 
-Spikes are time-boxed deep research beads that de-risk implementation by identifying architectural patterns or resolving critical design decisions. They produce **knowledge artifacts** (findings, architectural recommendations, proof-of-concept), not production code. Use a spike when the implementation approach is genuinely unknown — not for straightforward "how do I call this API" questions.
+<!-- tracker:beads -->
+Create with `bd create -t decision` and label via `bd label add <id> spike`.
+<!-- /tracker:beads -->
+<!-- tracker:none -->
+Note the spike intent in the work item description and prefix the title with "Spike:".
+<!-- /tracker:none -->
+
+Spikes are time-boxed deep research items that de-risk implementation by identifying architectural patterns or resolving critical design decisions. They produce **knowledge artifacts** (findings, architectural recommendations, proof-of-concept), not production code. Use a spike when the implementation approach is genuinely unknown — not for straightforward "how do I call this API" questions.
 
 ### Summary
 > **Purpose:** Define what architectural uncertainty or critical decision is blocking progress.<br>
-> **Required:** The specific architectural question or design decision that needs resolving. Reference the parent bead or epic that's blocked. State why the answer requires deep research (not answerable from existing docs/code alone) and what's at risk if the wrong approach is chosen.<br>
+> **Required:** The specific architectural question or design decision that needs resolving. Reference the parent item or epic that's blocked. State why the answer requires deep research (not answerable from existing docs/code alone) and what's at risk if the wrong approach is chosen.<br>
 > **Not sufficient:** "Research how to do X" without stating what's architecturally uncertain. Operational questions that can be answered by reading docs.<br>
 
 **Example:**
@@ -796,16 +1018,16 @@ Primary: Developer (needs to choose implementation approach)
 
 ### Output Artifacts
 > **Purpose:** Define what the spike produces — knowledge must be captured, not just discovered.<br>
-> **Required:** List of concrete deliverables. At minimum: findings summary written to the bead description. May include: proof-of-concept code (in a branch, not merged), benchmark results, decision record, updated bead descriptions for blocked work.<br>
+> **Required:** List of concrete deliverables. At minimum: findings summary written to the spike item's description. May include: proof-of-concept code (in a branch, not merged), benchmark results, decision record, updated descriptions for blocked items.<br>
 > **Not sufficient:** "We'll know more after the spike" without specifying where findings are recorded.<br>
 
 **Example:**
 ```
-- Findings summary: Written to this bead's description (replace this section)
+- Findings summary: Written to this item's description (replace this section)
 - Proof-of-concept: Branch spike/weekly-period-poc (not merged)
-- Benchmark results: Query timings in bead comments
+- Benchmark results: Query timings in item comments
 - Decision: Update PROJ-xyz description with chosen approach
-- If approach rejected: Create alternative bead with new approach
+- If approach rejected: Create alternative item with new approach
 ```
 
 ### Scope Boundaries
@@ -838,11 +1060,13 @@ Primary: Developer (needs to choose implementation approach)
 
 ## Readiness Checklist (gate before `triage:ready`)
 
-Before a bead can be set to `triage:ready`, verify:
+Before a work item can be set to `triage:ready`, verify:
 
 - [ ] **Type classified:** Not `task` — reclassified to feature, bug, chore, or decision
 - [ ] **Template filled:** Correct template (feature S/M/L, bug, chore, epic, or decision/spike) used
-- [ ] **Size labeled:** `size:small`, `size:medium`, or `size:large` label applied via `bd label add`
+- [ ] **Size labeled:** `size:small`, `size:medium`, or `size:large` label applied (`bd label add` for beads; for `none`, record size in description or project board)
+- [ ] **Cynefin classified:** `cynefin:*` label applied. `cynefin:disorder` items cannot reach `triage:ready` — enrich until classifiable. `cynefin:chaotic` items cannot reach `triage:ready` — decompose first (see Chaotic Response Model). Complex items must have a time box or fallback plan.
+- [ ] **Layers identified:** One or more `layer:*` labels applied: `layer:frontend`, `layer:backend`, `layer:data`, `layer:infra`, `layer:workflow`. Must match the files listed in Changes Needed.
 - [ ] **Persona identified:** Persona section filled, `persona:*` labels applied, matches AC grouping
 - [ ] **No TBDs:** All required sections have real content (exception: bug Fix Approach at `triage:triaged`)
 - [ ] **Section contracts met:** Each section meets "Required" bar, not "Not sufficient"
@@ -851,8 +1075,13 @@ Before a bead can be set to `triage:ready`, verify:
 - [ ] **Regression test:** Bug templates include regression test in acceptance criteria
 - [ ] **Scope boundaries:** Defined for medium+ features and all chores
 - [ ] **A11y considered:** If UI touched, aria labels and keyboard behavior specified
-- [ ] **Effort forecast:** Present with rationale and comparable bead reference
-- [ ] **bd lint passes:** No warnings
+- [ ] **Effort forecast:** Per-phase breakdown (plan/implement/test minimum + Total + Confidence) with rationale per phase. Comparable prior item referenced where helpful. Single-number forecasts (no phase breakdown) are not sufficient — see the Effort Forecast template contract above.
+<!-- metrics:on -->
+  See `workflow-execution.md` → Verify Effort Forecast for the per-phase jq query against `.claude/metrics.jsonl`.
+<!-- /metrics:on -->
+- [ ] **Dependencies formalized:** Every "blocks on", "depends on", or "requires" claim in the description has a corresponding formal dependency entry. **Beads:** use `bd dep add <id> --blocked-by <upstream>` and verify with `bd dep tree <id>` — the visual tree must match the prose. **None:** track dependencies in handoff.yaml `next_steps` order. Prose dependencies that aren't formalized are a defect — `bd ready` (or the equivalent review of handoff.yaml) will surface the item while its prerequisites are still open, and any coordinator picking it up will hit the missing upstream mid-implementation. Run a quick audit: scan the description for the words "blocks", "depends", "requires", "after", "prerequisite" — every match should resolve to a formal dependency entry OR be reworded as informational ("works best alongside X" instead of "depends on X").
+- [ ] **Upstream dependencies resolved:** If the item references findings from an open spike, decision, or research item, those findings must be captured in this item's description or explicitly stubbed with bounded assumptions — not just referenced. A spec built on unresolved upstream assumptions is not ready.
+- [ ] **Lint passes:** `bd lint` for beads (no warnings); for `none`, manually verify required sections per templates above.
 - [ ] **Priority set:** Confirmed (not default without consideration)
 - [ ] **Epic assigned:** Parent epic linked or justified standalone
 
@@ -860,8 +1089,8 @@ Before a bead can be set to `triage:ready`, verify:
 
 ## Self-Sufficiency Test
 
-The ultimate quality check for any bead:
+The ultimate quality check for any work item:
 
-> **Could a fresh session `bd show <id>` and implement this without any additional codebase research or verbal context?**
+> **Could a fresh session read this item's description (`bd show <id>` for beads, or your project's tracking doc for `none`) and implement the work without any additional codebase research or verbal context?**
 
-If the answer is "no," the issue needs more detail before it's ready. Fix the issue, not the session.
+If the answer is "no," the item needs more detail before it's ready. Fix the description, not the session.

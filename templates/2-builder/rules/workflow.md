@@ -10,7 +10,7 @@ On session start, orient yourself with the current work state.
 
 > **New to beads?** Start with just two commands: `bd create "task description"` to capture work and `bd close <id>` when it's done. The full workflow below is where you'll end up, but you don't need all of it on day one.
 >
-> **Don't use beads?** If you prefer GitHub Issues, Linear, or another tracker, ignore the `bd` commands below and track work however you prefer. The rest of the workflow (branching, commits, verification) still applies.
+> **Don't use beads?** If you opted for `none` (no formal tracker) at bootstrap, ignore the `bd` commands below and track work in `handoff.yaml` `next_steps` and commit messages. The rest of the workflow (branching, commits, verification) still applies.
 
 ```bash
 bd quickstart            # Onboard to beads (first time)
@@ -297,7 +297,7 @@ If work is blocked by an external factor:
 
 ```bash
 bd update AES-42 --status blocked
-bd comment AES-42 "Waiting on API team for endpoint spec"
+bd comments add AES-42 "Waiting on API team for endpoint spec"
 # Issue won't appear in `bd ready` until unblocked
 bd update AES-42 --status open  # Unblock when ready
 ```
@@ -335,7 +335,7 @@ This ensures no discovered work is lost and creates an audit trail of how work u
 
 If work fails:
 1. Do not close the issue
-2. Add context via `bd comment <id> "Error: [description]"`
+2. Add context via `bd comments add <id> "Error: [description]"`
 3. Create follow-up issues if needed
 4. Seek user guidance before continuing
 
