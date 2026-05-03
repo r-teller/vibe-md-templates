@@ -62,9 +62,13 @@ Ask the user a single yes/no:
 If yes:
 - Extract candidate work items from `prd.md` (or the provided doc).
 - Propose 5–20 issues grouped by theme.
-- If the user approves, generate `bd create "..." --type feature|task` commands.
+- If the user approves, for EACH issue generate `bd create` with:
+  - `--type feature|chore|bug|epic` per `workflow.md` type guide. Pick deliberately; do not default to `task`.
+  - `--description "..."` body — at least 1-2 sentences (what + why), not just the title. Naked-title beads cost time later when someone claims them and has to rediscover scope.
+  - `--parent <epic-id>` when the issue is part of a multi-bead initiative. Group related issues under an epic before creating their children.
+  - Follow-up `bd dep add` calls for every prose mention of "blocks on", "depends on", "after X", "requires X". Prose without a matching graph edge is a defect — `bd ready` will surface items whose stated prerequisites are still open.
 
-(If beads CLI differs in this repo, adapt, but keep the intent.)
+(If beads CLI differs in this repo, adapt, but keep the intent: structured create, body in description, parent linked, prose dependencies formalized.)
 
 ---
 

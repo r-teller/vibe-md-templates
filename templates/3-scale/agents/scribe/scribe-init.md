@@ -3,8 +3,13 @@ name: scribe-init
 description: "Use proactively to set up a repo for autonomous/assisted development: review any provided source doc (e.g., foo.md or prd.md), detect missing template placeholders across project markdown files, initialize the project's issue tracking, and produce completed, ready-to-use docs (updating files when appropriate)."
 tools: Read, Write, Edit, MultiEdit, Grep, Glob, LS, Bash
 model: sonnet
+tier: scale
+version: 2.0.0
 permissionMode: default
 color: green
+changelog:
+  - 2.0.0 (2026-05-01): Template-aware bead creation in § 3.2 (full template body, complete label set, default triage:backlog) + § 3.3 hand-off to scribe-refine. Closes the "naked title" creation gap that left every bead below triage:ready.
+  - 1.0.0 (2026-03-21): Initial tiered version
 ---
 
 # Project Setup Scribe Blueprint
@@ -73,20 +78,45 @@ Build a concise "missing info" list per file.
 <!-- /tracker:none -->
 
 ### 3.2 Offer to create initial work items
+
 Ask the user a single yes/no:
 - "Do you want me to create initial work items from your PRD/features?"
 
+<!-- tracker:beads -->
+If yes:
+- Read `rules/work-item-templates.md` (or your project's equivalent) to understand the template families: Stub, Small/Medium/Large Feature, Bug, Chore, Epic, Decision.
+- Extract candidate work items from `architecture.md` Product Guidance (or the provided doc).
+- For each candidate, choose the appropriate template:
+  - If the PRD section is fully spec'd (file paths, AC, effort estimates present): use Small/Medium/Large Feature based on layer count.
+  - If the PRD section is light or sequencing-only: use the Stub Template.
+  - If the work is investigative: use the Decision (Spike) template.
+  - If the work is maintenance-only: use the Chore template.
+- Group into phases and propose 5–20 items.
+
+If the user approves, for EACH item generate a structured `bd create` invocation that includes:
+
+1. **Title** — short, action-oriented.
+2. **Type** — `feature`, `bug`, `chore`, `decision`, or `epic`. Never `task` (reserved for quick-capture only per `work-item-templates.md`).
+3. **Description body** via `--body-file` (preferred for >1 paragraph) or `--description` — fill the chosen template's required sections, NOT a one-liner. For Stub Template items: Summary + Persona + Phase + Open Questions + Rough Size. For Small/Medium/Large items: full template per `work-item-templates.md`.
+4. **Labels** via `--add-label`, ALL of:
+   - `size:small` / `size:medium` / `size:large` (per Size Classification Guide)
+   - `cynefin:clear` / `cynefin:complicated` / `cynefin:complex` / `cynefin:disorder` (per Cynefin Domain Classification)
+   - `persona:end-user` / `persona:developer` / `persona:administrator` / `persona:system` / `persona:api-consumer` (per Persona Definitions)
+   - `layer:frontend` / `layer:backend` / `layer:data` / `layer:infra` / `layer:workflow` (one or more, matching the files the item touches)
+5. **Initial triage state** — `--add-label triage:backlog` for stub-only items; `--add-label triage:triaged` if the description was filled with Small/Medium/Large template content but is missing AC or Effort Forecast; `--add-label triage:ready` ONLY if the item passes the Readiness Checklist self-sufficiency test (a fresh session can implement from `bd show` alone).
+6. **Parent epic** via `--parent <epic-id>` — every non-epic item must have a parent epic per the Epic Template's "Decomposition" requirement.
+7. **Dependencies** via `bd dep add` follow-up calls — every prose mention of "blocks on / depends on / requires" in the description MUST resolve to a formal dependency entry, per the Readiness Checklist "Dependencies formalized" rule.
+
+**Default initial triage state is `triage:backlog`, not `triage:ready`.** Honesty over optimism: a freshly created stub is rarely self-sufficient. Promotion to `ready` happens via `scribe-refine` (see § 3.3) once the spec is fully inlined.
+
+(If beads CLI differs in this repo, adapt, but keep the intent: structured body, complete label set, explicit triage state, no naked-title creates.)
+<!-- /tracker:beads -->
+<!-- tracker:none -->
 If yes:
 - Extract candidate work items from `architecture.md` Product Guidance (or the provided doc).
 - Propose 5–20 items grouped by theme.
 
-<!-- tracker:beads -->
-- If the user approves, generate `bd create "..." --type feature|task` commands.
-
-(If beads CLI differs in this repo, adapt, but keep the intent.)
-<!-- /tracker:beads -->
-<!-- tracker:none -->
-- If the user approves, append the items to `handoff.yaml` `next_steps` as one-line entries. Use the stub template format from `rules/work-item-templates.md` (a short title plus inline annotations such as `(feature)`, `(task)`, `(P2)`, persona/phase tags). Order the list by priority/sequence — the prose order is the queue.
+If the user approves, append the items to `handoff.yaml` `next_steps` as one-line entries. Use the stub template format from `rules/work-item-templates.md` (a short title plus inline annotations such as `(feature)`, `(task)`, `(P2)`, persona/phase tags). Order the list by priority/sequence — the prose order is the queue.
 
 Example (yaml fragment to append):
 
@@ -97,6 +127,20 @@ next_steps:
   - "Update API docs for auth (chore, P3)"
 ```
 <!-- /tracker:none -->
+
+<!-- tracker:beads -->
+### 3.3 Hand off to scribe-refine for promotion
+
+After bead creation, the backlog is at `triage:backlog` (or `triage:triaged` for items that landed with full template but incomplete sections). To advance to `triage:ready`, invoke the `scribe-refine` agent with the list of bead IDs and the source PRD/spec doc. scribe-refine walks each bead, inlines the relevant PRD section into the bead description, and promotes triage state when the Readiness Checklist passes.
+
+Do NOT promote to `triage:ready` from inside scribe-init. Two reasons:
+1. Promotion requires reading the bead's full template content and validating against the Readiness Checklist — that's scribe-refine's contract, not scribe-init's.
+2. Keeping the create/refine roles separate allows phase-staged enrichment (create whole backlog at init, refine only the items you're about to claim).
+
+Recommend the next command to the user:
+
+> "Backlog created at `triage:backlog`. To promote items to `triage:ready` for execution, run `/scribe refine <bead-ids> --source <prd-path>`. Do this just-in-time as you approach each item, not all at once."
+<!-- /tracker:beads -->
 
 ---
 
