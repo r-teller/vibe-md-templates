@@ -9,7 +9,10 @@
 # Options:
 #   --tier <starter|builder|scale>    Skip tier selection prompt
 #   --tracker <beads|none>            Skip tracker selection prompt
-#   --with-metrics                    Layer the metrics extension on tier 3 (effort tracking, metrics.jsonl)
+#   --metrics <off|low|medium|high>   Metrics granularity (default: off)
+#                                       off  = no metrics
+#                                       high = per-bead segments + coordinate-phase tracking (tier 3 + beads only)
+#                                       low, medium = reserved for future, not yet implemented
 #   --target <path>                   Target project directory (default: cwd)
 #   --dry-run                         Preview changes without modifying anything
 #   --dangerous                       Skip all Claude Code permission prompts
@@ -20,7 +23,7 @@
 #   ./bootstrap.sh ~/my-plan.md                             # With source doc
 #   ./bootstrap.sh --tier builder --tracker beads            # Non-interactive
 #   ./bootstrap.sh --tier scale --tracker beads ~/plan.md    # Full args
-#   ./bootstrap.sh --tier scale --tracker beads --with-metrics  # Tier 3 + metrics extension
+#   ./bootstrap.sh --tier scale --tracker beads --metrics high  # Tier 3 + metrics extension
 #   ./bootstrap.sh --target ~/new-project --tier starter     # Specific dir
 #   ./bootstrap.sh --dry-run --tier builder ~/plan.md        # Preview without changes
 #   ./bootstrap.sh --dangerous --tier builder ~/plan.md      # No permission prompts
@@ -38,8 +41,8 @@ TRACKER=""
 TARGET_DIR=""
 DRY_RUN=false
 DANGEROUS=false
+METRICS_LEVEL="off"
 WITH_METRICS=false
-WITH_METRICS_SET=false
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -69,10 +72,19 @@ while [[ $# -gt 0 ]]; do
         --dangerous)
             DANGEROUS=true
             shift ;;
-        --with-metrics)
-            WITH_METRICS=true
-            WITH_METRICS_SET=true
-            shift ;;
+        --metrics)
+            case "$2" in
+                off|high)
+                    METRICS_LEVEL="$2" ;;
+                low|medium)
+                    echo "Error: --metrics $2 is reserved for future use and not yet implemented." >&2
+                    echo "       Use --metrics off (default) or --metrics high." >&2
+                    exit 1 ;;
+                *)
+                    echo "Invalid --metrics value: $2. Use off, low (reserved), medium (reserved), or high." >&2
+                    exit 1 ;;
+            esac
+            shift 2 ;;
         --use-plan)
             SOURCE_DOC="$2"
             shift 2 ;;
@@ -239,78 +251,20 @@ ok "Tracker: $TRACKER"
 echo ""
 
 # =============================================================================
-# Step 3b: Ask metrics extension (only for tier 3, only if not explicitly set)
-# Skip the prompt entirely when tracker:none — metrics extension is hardcoded
-# to beads vocabulary (bead_id, --bead) and isn't supported with tracker:none yet.
+# Step 3b: Resolve metrics level → WITH_METRICS boolean
+# No prompt. Omitting --metrics defaults to off. high requires tier 3 + beads.
 # =============================================================================
-if [ "$TIER" = "3-scale" ] && [ "$WITH_METRICS_SET" = false ] && [ "$TRACKER" != "none" ]; then
-    printf "%b\n" "${BOLD}Enable metrics extension?${NC}"
-    echo ""
-    echo "  Adds phase-aware token tracking, per-bead effort metrics in .claude/metrics.jsonl,"
-    echo "  cynefin-tagged data collection, and orphan detection. Useful for measuring your own"
-    echo "  development patterns over time. Skip if you don't need empirical effort data."
-    echo ""
-    echo "  See: templates/extensions/metrics/README.md"
-    echo ""
-    read -p "Enable metrics extension? [y/N]: " metrics_choice
-    if [ "$metrics_choice" = "y" ] || [ "$metrics_choice" = "Y" ]; then
-        WITH_METRICS=true
+if [ "$METRICS_LEVEL" = "high" ]; then
+    if [ "$TIER" != "3-scale" ]; then
+        fail "--metrics high requires --tier scale (the high level layers the metrics extension on tier 3)."
     fi
-    echo ""
-elif [ "$TIER" = "3-scale" ] && [ "$WITH_METRICS_SET" = false ] && [ "$TRACKER" = "none" ]; then
-    info "Metrics extension prompt skipped (not available with tracker:none)."
-    echo ""
+    if [ "$TRACKER" = "none" ]; then
+        fail "--metrics high requires --tracker beads. The metrics extension is hardcoded to beads vocabulary (bead_id, --bead). A future Phase 4 vocabulary rename will lift this restriction."
+    fi
+    WITH_METRICS=true
 fi
 
-if [ "$WITH_METRICS" = true ] && [ "$TIER" != "3-scale" ]; then
-    warn "Metrics extension only applies to tier 3 (scale). Ignoring --with-metrics for $TIER_NAME."
-    WITH_METRICS=false
-fi
-
-# =============================================================================
-# Guard: tracker:none + --with-metrics is currently broken.
-# The metrics extension's schema (templates/extensions/metrics/schemas/metrics.schema.json)
-# requires bead_id, and the CLI (templates/extensions/metrics/hooks/token-tracking.sh)
-# uses --bead <id>. A tracker:none user has no bd <id> system to populate these.
-# A future Phase 4 vocabulary rename will lift this restriction.
-# =============================================================================
-if [ "$TRACKER" = "none" ] && [ "$WITH_METRICS" = true ]; then
-    echo ""
-    warn "The metrics extension is currently hardcoded to beads vocabulary"
-    warn "(bead_id, --bead) and is not yet supported with tracker:none."
-    warn "A future Phase 4 vocabulary rename will lift this restriction."
-    echo ""
-    printf "%b\n" "${BOLD}Choose:${NC}"
-    echo "  1) Drop metrics extension (proceed with tracker:none, no metrics)"
-    echo "  2) Switch to beads tracker (proceed with metrics enabled)"
-    echo "  3) Abort"
-    echo ""
-    read -p "Choose [1/2/3]: " metrics_guard_choice
-    case "$metrics_guard_choice" in
-        1)
-            WITH_METRICS=false
-            warn "Metrics extension disabled. Continuing with tracker:none."
-            ;;
-        2)
-            TRACKER="beads"
-            TRACKER_KEY="beads"
-            info "Switched to beads tracker. Continuing with metrics enabled."
-            ;;
-        3)
-            fail "Aborted by user."
-            ;;
-        *)
-            fail "Invalid choice. Aborting."
-            ;;
-    esac
-    echo ""
-fi
-
-if [ "$WITH_METRICS" = true ]; then
-    ok "Metrics extension: enabled"
-else
-    ok "Metrics extension: disabled"
-fi
+ok "Metrics: $METRICS_LEVEL"
 echo ""
 
 # =============================================================================
@@ -621,6 +575,13 @@ if [ -n "$SOURCE_DOC_ABS" ]; then
     PROMPT="$PROMPT DO NOT ask questions that are answered in this document."
     PROMPT="$PROMPT Only ask about information that is genuinely missing from the source."
     PROMPT="$PROMPT"
+    PROMPT="$PROMPT If the source document lives in a directory with sibling docs (e.g. research.md,"
+    PROMPT="$PROMPT lessons_learned/, lexicon.prd.md), READ THOSE TOO. The named source is often"
+    PROMPT="$PROMPT one entry point into a larger spec. When sibling docs DISAGREE with the named"
+    PROMPT="$PROMPT source, do not silently pick one — surface the contradiction explicitly and,"
+    PROMPT="$PROMPT if beads are enabled, create a decision-type bead to resolve it (see step 5"
+    PROMPT="$PROMPT below) and block any downstream work the resolution would reshape."
+    PROMPT="$PROMPT"
     if [ "$TIER" = "3-scale" ]; then
         PROMPT="$PROMPT Map source content to Scale templates:"
         PROMPT="$PROMPT - architecture.md → Product Guidance (vision, personas, exclusions), tech stack, system diagram, how to run, technology decisions table"
@@ -656,7 +617,25 @@ if [ "$TRACKER" = "beads" ]; then
     PROMPT="$PROMPT 2. Create an EPIC for each phase: bd create 'Phase 1: <name>' --type epic"
     PROMPT="$PROMPT 3. Create CHILD BEADS under each epic: bd create '<feature title>' --type feature --parent <epic-id>"
     PROMPT="$PROMPT 4. Use the correct type: feature (user-facing), chore (infra/config/tests), bug (defects)."
-    PROMPT="$PROMPT 5. Set dependencies where one bead blocks another: bd dep add <later-id> <earlier-id> -t blocks"
+    PROMPT="$PROMPT    Use --type decision for items that produce findings (spikes, architectural"
+    PROMPT="$PROMPT    questions, source-document contradictions) — these typically BLOCK the items"
+    PROMPT="$PROMPT    their findings will reshape."
+    PROMPT="$PROMPT 5. Wire dependencies. Granularity matters more than most agents assume:"
+    PROMPT="$PROMPT       bd dep add <later-id> <earlier-id> -t blocks"
+    PROMPT="$PROMPT    - Epic-to-epic deps gate whole phases (cws-epic blocks 0to-epic blocks rk8-epic)."
+    PROMPT="$PROMPT      Necessary but not sufficient — children of the gated epic surface together"
+    PROMPT="$PROMPT      when the upstream epic closes, even ones that need a specific sibling."
+    PROMPT="$PROMPT    - Child-to-child cross-phase deps enable parallel start (a Phase 3 forecast bead"
+    PROMPT="$PROMPT      that needs only the cold/warm + warmup outputs from Phase 2 should block on"
+    PROMPT="$PROMPT      THOSE specific Phase 2 children, not the whole Phase 2 epic)."
+    PROMPT="$PROMPT    - Within-phase child-to-child deps are REQUIRED whenever one sibling needs"
+    PROMPT="$PROMPT      another's output. Without them, bd ready surfaces both as ready simultaneously."
+    PROMPT="$PROMPT    Audit rule (from rules/work-item-templates.md Readiness Checklist):"
+    PROMPT="$PROMPT    Every 'depends on' / 'blocks on' / 'after X' / 'requires X' / 'prerequisite'"
+    PROMPT="$PROMPT    claim you write in a bead description MUST have a matching bd dep add entry."
+    PROMPT="$PROMPT    Prose without a graph entry is a defect. After creating beads, grep each"
+    PROMPT="$PROMPT    description for those words and confirm a formal dep entry exists for each match,"
+    PROMPT="$PROMPT    OR reword the prose as informational ('works alongside X', not 'depends on X')."
     if [ "$TIER" = "3-scale" ]; then
         PROMPT="$PROMPT 6. For Scale tier, use the STUB TEMPLATE from rules/work-item-templates.md for each bead:"
         PROMPT="$PROMPT    - Summary: one sentence (what + why)"
@@ -670,6 +649,14 @@ if [ "$TRACKER" = "beads" ]; then
     else
         PROMPT="$PROMPT 6. Phase 1 beads are ready to work. Later phases are backlog."
     fi
+    PROMPT="$PROMPT"
+    PROMPT="$PROMPT 8. VERIFY before declaring done. Do not skip this step:"
+    PROMPT="$PROMPT    - bd ready              — confirm only truly-startable items are returned."
+    PROMPT="$PROMPT                              No bead whose prose says 'depends on X' should appear"
+    PROMPT="$PROMPT                              while X is still open."
+    PROMPT="$PROMPT    - bd dep tree <epic-id> — for each epic, confirm the visual tree matches"
+    PROMPT="$PROMPT                              the prose 'Depends on:' lines in child descriptions."
+    PROMPT="$PROMPT    - bd lint               — surfaces structural template gaps."
     PROMPT="$PROMPT"
     PROMPT="$PROMPT Do NOT create a flat list of unrelated beads. Every bead must belong to an epic."
     if [ "$DRY_RUN" = true ]; then

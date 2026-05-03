@@ -9,8 +9,12 @@
 # Options:
 #   --tier <starter|builder|scale>    Tier to convert to (default: inferred)
 #   --tracker <beads|none>            Tracker to use (default: inferred)
-#   --with-metrics                    Layer the metrics extension on tier 3
-#   --add-extension <name>            Add an extension (currently: metrics)
+#   --metrics <off|low|medium|high|auto>
+#                                     Metrics granularity (default: auto — detect from existing project)
+#                                       off  = no metrics
+#                                       high = per-bead segments + coordinate-phase tracking (tier 3 + beads only)
+#                                       low, medium = reserved for future, not yet implemented
+#   --add-extension <name>            Add an extension (currently: metrics — equivalent to --metrics high)
 #   --target <path>                   Target project directory (default: cwd)
 #   --dry-run                         Emit a plan without launching Claude
 #   --dangerous                       Skip Claude Code permission prompts
@@ -32,6 +36,7 @@ TRACKER=""
 TARGET_DIR="$(pwd)"
 DRY_RUN=false
 DANGEROUS=false
+METRICS_LEVEL="auto"
 WITH_METRICS=false
 ADD_EXTENSION=""
 SOURCE_DOC=""
@@ -127,9 +132,16 @@ while [[ $# -gt 0 ]]; do
         --dangerous)
             DANGEROUS=true
             shift ;;
-        --with-metrics)
-            WITH_METRICS=true
-            shift ;;
+        --metrics)
+            case "$2" in
+                off|high|auto)
+                    METRICS_LEVEL="$2" ;;
+                low|medium)
+                    fail "--metrics $2 is reserved for future use and not yet implemented. Use --metrics off, --metrics high, or --metrics auto." ;;
+                *)
+                    fail "Invalid --metrics value: $2. Use off, low (reserved), medium (reserved), high, or auto." ;;
+            esac
+            shift 2 ;;
         --add-extension)
             ADD_EXTENSION="$2"
             shift 2 ;;
@@ -213,27 +225,35 @@ if [ -z "$TRACKER" ]; then
 fi
 
 # =============================================================================
-# --add-extension gating
+# Resolve metrics level → WITH_METRICS boolean
+# auto → detect from existing project; high → enable; off → disable.
+# --add-extension metrics is equivalent to --metrics high (it overrides auto/off).
 # =============================================================================
 if [ -n "$ADD_EXTENSION" ]; then
     case "$ADD_EXTENSION" in
         metrics)
-            [ "$TIER" = "3-scale" ] || fail "metrics extension requires tier 3 (architecture.md/backend.md/frontend.md split)."
-            [ -d "$TARGET_DIR/.beads" ] || fail "metrics extension requires beads (no .beads/ found in $TARGET_DIR)."
-            WITH_METRICS=true
-            ;;
+            METRICS_LEVEL="high" ;;
         *)
             fail "Unknown extension: $ADD_EXTENSION. Available: metrics" ;;
     esac
 fi
 
-# Block tier-3 + tracker:none + metrics — schema is hardcoded to bead_id.
-if [ "$WITH_METRICS" = true ] && [ "$TRACKER" = "none" ]; then
-    fail "Metrics extension is hardcoded to beads vocabulary (bead_id, --bead). Use --tracker beads or drop --with-metrics."
-fi
-if [ "$WITH_METRICS" = true ] && [ "$TIER" != "3-scale" ]; then
-    warn "Metrics extension only applies to tier 3. Ignoring."
-    WITH_METRICS=false
+case "$METRICS_LEVEL" in
+    auto)
+        if [ "$DETECTED_METRICS" = true ]; then
+            METRICS_LEVEL="high"
+            info "Detected metrics: high (from existing .claude/schemas or token-tracking.sh)"
+        else
+            METRICS_LEVEL="off"
+        fi
+        ;;
+esac
+
+if [ "$METRICS_LEVEL" = "high" ]; then
+    [ "$TIER" = "3-scale" ] || fail "--metrics high requires tier 3 (architecture.md/backend.md/frontend.md split)."
+    [ "$TRACKER" = "beads" ] || fail "--metrics high requires --tracker beads. The metrics extension is hardcoded to beads vocabulary (bead_id, --bead). A future Phase 4 vocabulary rename will lift this restriction."
+    [ -d "$TARGET_DIR/.beads" ] || fail "--metrics high requires beads (no .beads/ found in $TARGET_DIR)."
+    WITH_METRICS=true
 fi
 
 # =============================================================================
@@ -343,7 +363,7 @@ emit_plan() {
     echo ""
     echo "Tier:            $TIER_NAME ($TIER)"
     echo "Tracker:         $TRACKER"
-    echo "Metrics:         $WITH_METRICS"
+    echo "Metrics:         $METRICS_LEVEL"
     echo "Target:          $TARGET_DIR"
     echo "Staging dir:     $STAGING_DIR"
     echo "Detected tier:   ${DETECTED_TIER:-(none)}"
@@ -403,7 +423,7 @@ PROMPT="$PROMPT Operating spec: $CONVERT_MD — read it first, then follow it."
 PROMPT="$PROMPT"
 PROMPT="$PROMPT Target project: $TARGET_DIR"
 PROMPT="$PROMPT Staging dir (already prepared by the shell, conditional blocks already stripped): $STAGING_DIR"
-PROMPT="$PROMPT Tier: $TIER_NAME ($TIER). Tracker: $TRACKER. Metrics extension: $WITH_METRICS."
+PROMPT="$PROMPT Tier: $TIER_NAME ($TIER). Tracker: $TRACKER. Metrics: $METRICS_LEVEL."
 PROMPT="$PROMPT"
 PROMPT="$PROMPT Apply files from \$STAGING_DIR into \$TARGET_DIR/.claude/ (NOT from the kit's templates/ directory directly)."
 PROMPT="$PROMPT The shell has copied .archive/ and .github/ to the project root if they were absent — you do NOT need to handle those."

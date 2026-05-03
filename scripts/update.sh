@@ -7,7 +7,8 @@
 # Claude does all per-file decisions (merge, preserve, rename, delete).
 #
 # Usage: ./update.sh [--target-dir <path>] [--tier=auto|1|2|3]
-#                    [--tracker=auto|beads|none] [--metrics=auto|on|off]
+#                    [--tracker=auto|beads|none]
+#                    [--metrics=auto|off|low|medium|high]
 #                    [--only=path1,path2,...] [--dry-run] [--dangerous]
 # See scripts/update.md for Claude's operating spec.
 # =============================================================================
@@ -43,7 +44,11 @@ OPTIONS
   --target-dir <path>          Project directory (default: cwd)
   --tier=auto|1|2|3            Tier to apply (default: auto-detect)
   --tracker=auto|beads|none    Tracker variant (default: auto-detect)
-  --metrics=auto|on|off        Metrics extension (default: auto-detect)
+  --metrics=auto|off|low|medium|high
+                               Metrics granularity (default: auto-detect)
+                                 off  = no metrics
+                                 high = per-bead segments + coordinate-phase tracking
+                                 low, medium = reserved for future, not yet implemented
   --only=path1,path2,...       Restrict plan to these relative paths (substring match)
   --dry-run                    Emit plan summary, do not launch Claude
   --dangerous                  Pass --dangerously-skip-permissions to Claude
@@ -85,8 +90,11 @@ case "$TRACKER_ARG" in
     *) fail "Invalid --tracker=$TRACKER_ARG. Use auto, beads, or none." ;;
 esac
 case "$METRICS_ARG" in
-    auto|on|off) ;;
-    *) fail "Invalid --metrics=$METRICS_ARG. Use auto, on, or off." ;;
+    auto|off|high) ;;
+    low|medium)
+        fail "--metrics=$METRICS_ARG is reserved for future use and not yet implemented. Use --metrics=off, --metrics=high, or --metrics=auto." ;;
+    *)
+        fail "Invalid --metrics=$METRICS_ARG. Use auto, off, low (reserved), medium (reserved), or high." ;;
 esac
 
 [ -d "$TARGET_DIR" ] || fail "Target directory does not exist: $TARGET_DIR"
@@ -183,9 +191,12 @@ detect_metrics() {
 }
 
 case "$METRICS_ARG" in
-    on)   METRICS_ENABLED="true" ;;
-    off)  METRICS_ENABLED="false" ;;
-    auto) METRICS_ENABLED="$(detect_metrics)" ;;
+    high) METRICS_ENABLED="true";  METRICS_LEVEL="high" ;;
+    off)  METRICS_ENABLED="false"; METRICS_LEVEL="off" ;;
+    auto)
+        METRICS_ENABLED="$(detect_metrics)"
+        [ "$METRICS_ENABLED" = "true" ] && METRICS_LEVEL="high" || METRICS_LEVEL="off"
+        ;;
 esac
 
 KIT_VERSION=$(git -C "$REPO_DIR" describe --tags --always 2>/dev/null || echo "unknown")
@@ -193,7 +204,7 @@ KIT_VERSION=$(git -C "$REPO_DIR" describe --tags --always 2>/dev/null || echo "u
 info "Project:  $TARGET_DIR"
 info "Tier:     $TIER_NAME"
 info "Tracker:  $TRACKER"
-info "Metrics:  $METRICS_ENABLED"
+info "Metrics:  $METRICS_LEVEL"
 info "Kit:      $KIT_VERSION"
 echo ""
 
@@ -334,7 +345,7 @@ Generated: $(date -u +"%Y-%m-%dT%H:%M:%SZ")
 Kit version: $KIT_VERSION
 Tier: $TIER_NAME ($TIER)
 Tracker: $TRACKER
-Metrics: $METRICS_ENABLED
+Metrics: $METRICS_LEVEL
 Target: $TARGET_DIR
 Staging: $STAGING_DIR
 ${ONLY_FILTER:+Only: $ONLY_FILTER}
@@ -386,7 +397,7 @@ CONTEXT
 - Target project:    $TARGET_DIR
 - Tier:              $TIER_NAME ($TIER)
 - Tracker:           $TRACKER
-- Metrics extension: $METRICS_ENABLED
+- Metrics:           $METRICS_LEVEL
 - Kit version:       $KIT_VERSION
 - Staging directory: $STAGING_DIR
 $ONLY_LINE
