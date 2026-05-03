@@ -4,9 +4,10 @@ description: Produces concise action plans for simple, isolated work items — b
 tools: Read, Grep, Glob, LS, Bash
 model: sonnet
 tier: scale
-version: 1.1.0
+version: 1.2.0
 created: 2026-03-21
 changelog:
+  - 1.2.0 (2026-05-01): Add Triage Gate (Step 0) — refuse to plan beads at triage:backlog or triage:triaged; return Readiness-Gap output instead of a fix plan. Mirrors navigator-recon v1.2.0; closes a direct-invocation bypass of the workflow Start Checklist.
   - 1.1.0 (2026-04-25): Add tracker-conditional blocks
   - 1.0.0 (2026-03-21): Initial version
 ---
@@ -74,6 +75,22 @@ The dispatcher passes via prompt:
 
 ## Procedure
 
+<!-- tracker:beads -->
+### Step 0 — Triage Gate
+
+Before any other work, parse the LABELS line from the `bd show` output and check the `triage:*` label:
+
+- `triage:ready` → proceed to Step 1.
+- No triage label at all (legacy, pre-triage system) → proceed to Step 1.
+- `triage:backlog` → STOP. Skip Steps 1-4. Produce Readiness-Gap output (see below).
+- `triage:triaged` → STOP. Skip Steps 1-4. Produce Readiness-Gap output.
+- No LABELS line in the input (malformed) → STOP. Produce Readiness-Gap output with reason "no labels".
+
+Why: maintenance can be invoked with any bead ID. Beads in backlog or triaged fail the Readiness Checklist (`work-item-templates.md`) and the Start Checklist (`workflow-execution.md`). Producing a fix plan for an under-specified bead leads to an agent claiming work it cannot safely execute. The dispatcher is not responsible for this check — maintenance owns its own triage gate so direct invocations are also covered.
+
+Do not attempt to enrich the bead. Do not search for files. Do not read source. Refuse cleanly and tell the user what's missing.
+<!-- /tracker:beads -->
+
 ### Step 1 — Parse Work Item Metadata
 
 From the prompt input, extract:
@@ -120,5 +137,20 @@ Return ALL sections below. Use raw structured format.
 ## 4. Context Files
 - [filename.md] — [reason]
 ```
+
+<!-- tracker:beads -->
+### Output: Readiness Gap (when Step 0 fails)
+
+If the Triage Gate (Step 0) fails, REPLACE the four standard sections above with this single output. Do not produce both.
+
+```
+## Readiness Gap
+- id: [item-id]
+- triage_state: [backlog / triaged / missing-labels]
+- recommendation: [enrich-then-plan / classify-first]
+- missing_sections: [comma-separated list of template sections the bead lacks per work-item-templates.md, e.g. "Changes Needed, Acceptance Criteria, Effort Forecast"]
+- next_action: [exact bd command or doc reference, e.g. "Edit bead description per work-item-templates.md SMALL Feature Template before claiming. Then: bd set-state <id> triage=ready"]
+```
+<!-- /tracker:beads -->
 
 **Every section is required. If a section has no data, output the section header with "none".**

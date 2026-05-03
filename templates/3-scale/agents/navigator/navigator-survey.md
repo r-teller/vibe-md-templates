@@ -4,9 +4,10 @@ description: Builds detailed, sequenced implementation plans for complex or mult
 tools: Read, Grep, Glob, LS, Bash
 model: opus
 tier: scale
-version: 1.1.0
+version: 1.2.0
 created: 2026-03-21
 changelog:
+  - 1.2.0 (2026-05-01): Add Triage Gate (Step 0) — surface non-ready input beads in a top-level "Readiness Gaps" output section (Section 0); proceed with sequencing for ready beads only. Mirrors navigator-recon v1.2.0 and navigator-maintenance v1.2.0; codifies existing-good diligence as contract.
   - 1.1.0 (2026-04-25): Add tracker-conditional blocks
   - 1.0.0 (2026-03-21): Initial version
 ---
@@ -58,6 +59,27 @@ The dispatcher passes via prompt:
 
 ## Procedure
 
+<!-- tracker:beads -->
+### Step 0 — Triage Gate
+
+For each input bead, parse the LABELS line from its `bd show` output and check the `triage:*` label:
+
+- `triage:ready` → include in sequencing (Steps 1-5).
+- No triage label at all (legacy, pre-triage system) → include in sequencing (Steps 1-5).
+- `triage:backlog` → EXCLUDE from sequencing. Add to Readiness Gaps list.
+- `triage:triaged` → EXCLUDE from sequencing. Add to Readiness Gaps list.
+- Malformed input (no LABELS line) → EXCLUDE. Add to Readiness Gaps with reason "missing-labels".
+
+For each excluded bead, record:
+- `id`, `triage_state`, `missing_sections` (which template sections the bead lacks per `work-item-templates.md`), and a `recommendation` (one of: `enrich-then-implement`, `classify-first`, `defer-to-follow-up`).
+
+If ALL input beads fail the gate: produce only Section 0 (Readiness Gaps) and skip Sections 1-3. Section 4 (Context Files) lists `work-item-templates.md` only.
+
+Otherwise: produce Section 0 with the gap list, then proceed with Steps 1-5 for the ready subset. The Item Sequence and Per-Item Plans cover only the ready beads.
+
+Why: survey can receive any combination of input beads. Silently sequencing a non-ready bead lets the readiness gap propagate downstream — past `/leroy`'s claim gate, into the implementing agent's session, where the cost of discovery is much higher. Hoisting gaps to a top-level section makes them the first thing the user (or orchestrator) reads.
+<!-- /tracker:beads -->
+
 ### Step 1 — Parse Work Item Metadata
 
 For each work item from the prompt input, extract:
@@ -104,6 +126,13 @@ Produce a sequenced implementation plan with:
 Return ALL sections below in this exact order. Use raw structured format (no markdown tables).
 
 ```
+<!-- tracker:beads -->
+## 0. Readiness Gaps
+- [item-id] | [triage state] | missing: [comma-separated template sections] | rec: [enrich-then-implement / classify-first / defer-to-follow-up]
+- [item-id] | [triage state] | missing: [...] | rec: [...]
+(or "none" if all input beads passed the Triage Gate)
+
+<!-- /tracker:beads -->
 ## 1. Item Sequence
 - order: [item-id-1], then [item-id-2], then [item-id-3]
 - rationale: [why this order — dependencies, shared files, risk]
