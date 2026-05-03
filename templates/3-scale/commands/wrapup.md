@@ -1,9 +1,10 @@
 ---
 description: Full session wrapup — verify, commit, update work items, handoff with progress, retro
 tier: scale
-version: 2.1.0
+version: 2.2.0
 created: 2026-03-21
 changelog:
+  - 2.2.0 (2026-05-03): Task 3c — split per-bead and coordinate-phase metrics flush so multi-bead planning cost is no longer silently dropped at wrapup
   - 2.1.0 (2026-04-25): Wrap token-tracking flush in metrics:on blocks; upgrade to status-check + jq metrics.jsonl flush
   - 2.0.0 (2026-03-21): Full rewrite — TaskCreate enforcement, beads validation, token tracking, context doc checklist
   - 1.1.0 (2026-03-21): Add tracker-conditional blocks, env health check updates
@@ -89,15 +90,23 @@ Then:
 
 Review `.claude/tmp/{session_id}.json` and finalize token data:
 
-1. **Check tracking status** for each unique `bead_id` in `worked_beads`:
+1. **Check per-bead tracking status** for each unique `bead_id` in `worked_beads` whose `phase` is NOT `coordinate`:
    `.claude/hooks/token-tracking.sh status --bead <bead-id> --json`
+1b. **Check coordinate tracking status** if any `worked_beads` entry has `phase: coordinate`:
+   `.claude/hooks/token-tracking.sh status --coordinate --session <session_id> --json`
+   Coordinate segments live in a SEPARATE file (`~/.claude/.token_tracking/coordinate.<session-id>.json`) and are NOT returned by per-bead status queries. Skipping this step silently drops the planning cost for every multi-bead sprint.
+   **If the hook exits non-zero with `No coordination tracking for session ...`** — the tracker recorded a coordinate phase but the coordinate file is missing (rare; deleted between tracking and wrapup). Log a warning in the wrapup report, mark `metrics_written: true` on each affected `worked_beads` entry to prevent flush retries on idempotent reruns, and skip step 6b. The data is unrecoverable.
 2. **If `active_phase` is null** — properly stopped. Proceed to step 4.
 3. **If `active_phase` is not null** — orphan. Run:
    `.claude/hooks/token-tracking.sh stop --bead <bead-id> --json`
+   For an orphaned coordinate session, run instead:
+   `.claude/hooks/token-tracking.sh stop --coordinate --session <session_id> --json`
    Mark all segments from this stop as `orphaned: true` in metrics.jsonl. Warn in wrapup report.
 4. **Set stopped timestamps** on all open `worked_beads` entries.
-5. **Add effort comments** to any beads missing them via `bd comments add`.
-6. **Append to `.claude/metrics.jsonl`** — one JSON line per segment in `sessions[<session_id>].segments` from the status/stop output, where `metrics_written: false`. **Always pipe through `jq -c`** to guarantee valid JSON:
+5. **Add effort comments** to any beads missing them via `bd comments add`. Coordinate segments do NOT get per-bead effort comments — the cost is shared across `beads_in_scope`.
+6. **Append to `.claude/metrics.jsonl`** — handle per-bead segments (6a) and coordinate segments (6b) separately. **Always pipe through `jq -c`** to guarantee valid JSON.
+
+**6a. Per-bead segments** — one JSON line per segment in `sessions[<session_id>].segments` from the per-bead status/stop output, where `metrics_written: false`:
    ```bash
    jq -n -c \
      --arg bead_id "..." \
@@ -140,10 +149,53 @@ Review `.claude/tmp/{session_id}.json` and finalize token data:
    - `issue_size`: the bead's size label (`small`, `medium`, `large`, or `null` if unlabeled)
    - `origin`, `bead_created_at`, `priority`, `parent_epic`, `discovered_from`: read directly from the matching `worked_beads` entry in the session tracker (see `rules/workflow-execution.md` Session Tracker `worked_beads` Schema). Pass an empty string for `parent_epic` / `discovered_from` when the tracker entry is `null` — the jq expression maps `""` back to `null`.
    - `bead_closed`: `true` only if `bd close <id>` ran for this bead this session (final record per bead). False otherwise.
-   - Multi-bead planning: set `allocation_method: "equal_split"`, include `beads_in_scope`
    - For orphaned segments: set `orphaned: true`
    - After appending, flip `metrics_written: true` in session tracker (idempotent reruns)
-7. **Verify flush** — run: `tail -20 .claude/metrics.jsonl | jq -r '.bead_id' | sort -u` and confirm every bead from `worked_beads` appears. If any are missing, the flush is incomplete — go back to step 6.
+
+**6b. Coordinate segments** — for each segment in the coordinate status/stop output's `segments` array, write ONE record per bead in that segment's `beads_in_scope`. Each record stores the FULL segment cost; analytical queries divide by `len(beads_in_scope)` at read time using `allocation_method: "equal_split"`.
+
+   **Identifying `beads_in_scope` per segment:** the coordinate file's top-level `beads` field tracks only the LATEST `start --coordinate --beads` invocation, so for multi-sprint sessions it does not describe earlier segments. Recover per-segment scope from the `worked_beads` entries in the session tracker — each segment's `started` timestamp matches the corresponding tracker entries' `started` field (within seconds). The tracker entry's `beads_in_scope` field is authoritative per segment.
+
+   ```bash
+   # For each coordinate segment, for each bead in scope, write one record:
+   jq -n -c \
+     --arg bead_id "<bead-from-scope>" \
+     --arg session_id "..." \
+     --arg issue_type "..." \
+     --arg issue_size "..." \
+     --arg cynefin_domain "..." \
+     --arg branch "..." \
+     --argjson actual_output N \
+     --argjson actual_input N \
+     --argjson cache_read N \
+     --argjson cache_create N \
+     --argjson turns N \
+     --arg started "ISO" \
+     --arg stopped "ISO" \
+     --arg bead_created_at "YYYY-MM-DD" \
+     --argjson priority N_OR_NULL \
+     --arg parent_epic "STRING_OR_EMPTY" \
+     --argjson scope '["bead-1","bead-2",...]' \
+     '{schema_version:1, bead_id:$bead_id, session_id:$session_id,
+       issue_type:$issue_type, issue_size:$issue_size, cynefin_domain:$cynefin_domain,
+       phase:"coordinate", origin:"committed",
+       beads_in_scope:$scope, allocation_method:"equal_split",
+       branch:$branch, forecast_output_tokens:null, forecast_turns:null,
+       actual_output_tokens:$actual_output, actual_input_tokens:$actual_input,
+       actual_cache_read_tokens:$cache_read, actual_cache_create_tokens:$cache_create,
+       turns:$turns, started:$started, stopped:$stopped, orphaned:false,
+       bead_created_at:$bead_created_at, bead_closed:false, priority:$priority,
+       parent_epic:(if $parent_epic == "" then null else $parent_epic end),
+       discovered_from:null,
+       timestamp:(now | strftime("%Y-%m-%dT%H:%M:%SZ"))}' \
+     >> .claude/metrics.jsonl
+   ```
+   - `forecast_output_tokens` / `forecast_turns`: always `null` for coordinate (planning cost is observed, not forecasted).
+   - `bead_closed`: always `false` for coordinate records (closing happens at the per-bead final segment, not at the shared planning step).
+   - `discovered_from`: always `null` for coordinate (the coordinate phase plans committed work, not discovered).
+   - The `--argjson scope` array MUST match the segment's actual scope, not the tracker's latest `beads` field.
+   - After appending, flip `metrics_written: true` on every matching `worked_beads` coordinate entry in the session tracker.
+7. **Verify flush** — run: `tail -50 .claude/metrics.jsonl | jq -r '.bead_id' | sort -u` and confirm every bead from `worked_beads` appears. **Additionally**, if any `worked_beads` entry had `phase: coordinate`, run `tail -50 .claude/metrics.jsonl | jq -r 'select(.phase == "coordinate") | "\(.bead_id) \(.started)"' | sort -u` and confirm one record per (bead × coordinate-segment-start). If any are missing, the flush is incomplete — go back to step 6 (a or b as applicable).
 8. **Delete** `.claude/tmp/{session_id}.json` after metrics are written
 - **If no session tracker** (ad-hoc session): mark completed with "No session tracker — ad-hoc session"
 <!-- /metrics:on -->
