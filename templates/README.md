@@ -56,21 +56,24 @@ See `extensions/metrics/README.md` for details on data collected, queries, and e
 
 ## Usage
 
+The supported entrypoint for new projects is `scripts/bootstrap.sh`:
+
 ```bash
-# Bootstrap a new project
-scripts/bootstrap.sh --tier=2
+# Bootstrap a new project (interactive — prompts for tier, tracker)
+scripts/bootstrap.sh
 
-# Bootstrap with the metrics extension layered on top of tier 3
-scripts/bootstrap.sh --tier=3 --with-metrics
+# Bootstrap a new project, non-interactive
+scripts/bootstrap.sh --tier builder --tracker beads
 
-# Convert an existing project to a different tier (preserves your edits)
-scripts/convert.sh --to-tier=3
-
-# Add the metrics extension to an existing tier 3 project
-scripts/convert.sh --add-extension=metrics
+# Bootstrap with the metrics extension (tier 3 + beads required)
+scripts/bootstrap.sh --tier scale --tracker beads --metrics high
 ```
 
-You can also copy the directory directly: `cp -r templates/2-builder/* my-project/.claude/` — but `bootstrap.sh` is preferred because it processes `<!-- tracker:* -->` and `<!-- metrics:* -->` conditional blocks based on your choices.
+You can also copy a tier directory directly: `cp -r templates/2-builder/. my-project/.claude/` — but `bootstrap.sh` is preferred because it processes `<!-- tracker:* -->` and `<!-- metrics:* -->` conditional blocks based on your choices.
+
+### Existing projects (work in progress)
+
+For adding the kit to an existing project or migrating between tiers, see `scripts/WIP/README.md`. The conversion (`scripts/WIP/convert.sh`) and update (`scripts/WIP/update.sh`) scripts are functional but experimental — their behavior across edge cases hasn't been fully validated yet.
 
 ## Tier File Reference
 

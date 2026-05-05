@@ -10,7 +10,7 @@
 #                    [--tracker=auto|beads|none]
 #                    [--metrics=auto|off|low|medium|high]
 #                    [--only=path1,path2,...] [--dry-run] [--dangerous]
-# See scripts/update.md for Claude's operating spec.
+# See scripts/WIP/update.md for Claude's operating spec.
 # =============================================================================
 set -euo pipefail
 
@@ -58,7 +58,7 @@ NOTES
   This is a thin orchestrator. The shell stages templates and computes a
   per-file plan (add/differ/match/orphan/migrate-*). Claude consumes the plan
   and does all reasoning about how to merge each file with the user's local
-  customizations. See scripts/update.md for Claude's operating spec.
+  customizations. See scripts/WIP/update.md for Claude's operating spec.
 
   BREAKING: previous in-shell review/plan-file flags have been removed.
   All per-file review now happens inside the Claude session.

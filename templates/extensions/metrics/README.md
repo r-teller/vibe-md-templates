@@ -31,12 +31,12 @@ Most useful on a long-term codebase where the data compounds over weeks/months. 
 
 **At project bootstrap:**
 ```bash
-scripts/bootstrap.sh --tier=3 --with-metrics
+scripts/bootstrap.sh --tier scale --tracker beads --metrics high
 ```
 
-**Adding to an existing tier 3 project:**
+**Adding to an existing tier 3 project (work in progress — see `scripts/WIP/README.md`):**
 ```bash
-scripts/convert.sh --add-extension=metrics
+scripts/WIP/convert.sh --add-extension metrics
 ```
 
 Both paths:

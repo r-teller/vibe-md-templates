@@ -56,7 +56,7 @@ bd ready --assignee ""
 4. On completion, close with actor: `bd close <id> --actor "<agent-id>"`
 <!-- /tracker:beads -->
 <!-- tracker:none -->
-Multi-agent coordination is **not recommended** for `tracker:none` projects — the no-tracker setup lacks atomic claim semantics, so two parallel sessions can step on the same work without detection. If you need to run multiple agents concurrently, switch to a formal tracker (beads) at conversion time (`scripts/convert.sh --tier=3 --tracker=beads`).
+Multi-agent coordination is **not recommended** for `tracker:none` projects — the no-tracker setup lacks atomic claim semantics, so two parallel sessions can step on the same work without detection. If you need to run multiple agents concurrently, switch to a formal tracker (beads) at conversion time (`scripts/WIP/convert.sh --tier scale --tracker beads` — note: convert.sh is currently work-in-progress; see `scripts/WIP/README.md`).
 
 For solo-agent sessions, simply read `handoff.yaml` `entries[0]` to see what's in_progress and avoid duplicating it.
 <!-- /tracker:none -->
