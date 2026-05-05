@@ -239,7 +239,7 @@ Examples:
 
 When the feature branch is ready for merge:
 
-1. **Push the branch:**
+1. **Push the branch** (feature-branch pushes are not gated — see [Confirmation Gates](pull-requests.md#confirmation-gates-publication-intent)):
    ```bash
    git push -u origin <branch-name>
    ```
@@ -248,11 +248,11 @@ When the feature branch is ready for merge:
    ```bash
    gh pr create --title "<type>: <description>"
    ```
-   Read `.github/PULL_REQUEST_TEMPLATE.md` and fill in all sections per `rules/pull-requests.md`. The `gh` CLI auto-populates the body from the template when it exists.
+   Read `.github/PULL_REQUEST_TEMPLATE.md` and fill in all sections per `rules/pull-requests.md`. The `gh` CLI auto-populates the body from the template when it exists. **[GATE]** `gh pr create` is a publication event — confirm with the user before running it. See [Confirmation Gates](pull-requests.md#confirmation-gates-publication-intent).
 
-3. **Request human review:** After creating the PR, always request human review before merging. **NEVER merge PRs to main without explicit human approval.**
+3. **Request human review:** After creating the PR, always request human review before merging. **NEVER merge PRs to main without explicit human approval.** **[GATE]** `gh pr merge`, `gh pr edit`, and `gh pr comment` are all gated — confirm before each.
 
-4. **Merge strategy:** Once approved, squash and merge to keep `main` history clean
+4. **Merge strategy:** Once approved, squash and merge to keep `main` history clean.
 
 ---
 
@@ -431,7 +431,7 @@ Before ending a work session, complete ALL steps:
    ```bash
    git push -u origin <branch-name>
    ```
-5. **Create PR if work is complete** (see Section 3: Branching Strategy)
+5. **Create PR if work is complete** (see Section 3: Branching Strategy). **[GATE]** Opening or updating a PR requires user confirmation — see [Confirmation Gates](pull-requests.md#confirmation-gates-publication-intent).
    - Include all beads covered in the PR description
    - Distinguish planned issues from issues created during development
 6. **If work continues next session:**

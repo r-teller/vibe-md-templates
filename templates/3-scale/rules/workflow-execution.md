@@ -17,6 +17,75 @@ for scoping or planning work — see `workflow-planning.md` for that.
 
 ---
 
+## Confirmation Gates (Publication Intent)
+
+Some actions take work from "private/local" to "the team is being asked to look at this, react to it, or merge it." These are publication events. They ALWAYS require explicit user confirmation before execution, regardless of any standing autonomy instruction. Other shared-state operations (routine pushes, syncs, backups) are NOT gated — they are how work moves through the normal workflow without unnecessary friction.
+
+The test is **publication intent**: does this action signal to the team "review this / approve this / take action on this"? If yes, gate. If it's storage/sync/backup, don't.
+
+### What's gated, what isn't
+
+| Action | Gated? | Why |
+|--------|--------|-----|
+| Edit / Write / Read files | No | Local |
+| `git add`, `git commit` | No | Local |
+| Run tests, linters, build | No | Local |
+| Update local work-item state | No | Local |
+| `git push` to a feature branch (any number of times) | **No** | Storage/sync; the branch is just where the work lives until a PR points at it |
+| `git push --force` (any branch) | **Yes** | Destructive; can overwrite others' commits |
+| `git push` to `main` / protected branch | **Yes** | Bypasses PR review entirely |
+<!-- tracker:beads -->
+| `bd sync` / `bd dolt push` | No | Routine sync of shared work-tracking DB |
+<!-- /tracker:beads -->
+| `gh pr create` (including `--draft`) | **Yes** | The publication event |
+| `gh pr ready` (lift draft → ready) | **Yes** | Same publication event, different command |
+| `gh pr edit` (title or body changes) | **Yes** | Visible change to a public artifact |
+| `gh pr comment` / `gh pr review` | **Yes** | Visible action; may notify others |
+| `gh pr merge` | **Yes** | Often the user does this via UI; if you do it, ask |
+| `gh pr close` / `gh pr reopen` | **Yes** | Visible state change, easy to do by accident |
+| `gh issue create` / `gh issue comment` | **Yes** | Same publication intent as PR comments |
+| Slack / email / external mutating APIs | **Yes** | Visible to others, often irreversible |
+| Deploys, service restarts | **Yes** | External-state side effects |
+
+### Procedure (end-of-request rhythm)
+
+The natural unit for confirmation is the **request**, not the commit or push. Inside one request you may make many local commits and many feature-branch pushes — all proceed under autonomy. The gate fires once, at the end of the request, when you're handing back control:
+
+1. **Finish the requested work.** Local edits, commits, tests, and feature-branch pushes happen freely.
+2. **Summarize what was done.** What changed, what was verified, what is on the branch (and on origin if pushed).
+3. **Check PR state.**
+   - **No PR yet for this branch:** Ask: *"Work for [request] is done. Want me to open the PR?"* Wait for approval before `gh pr create`.
+   - **PR already exists for this branch:** Ask: *"Work for [request] is done. N new commits since the PR was opened. Want me to update the PR title/body to reflect the new work?"* Wait for approval before `gh pr edit`.
+4. **Wait** for explicit approval before each gated action. Approval for one gated action does NOT carry to the next. If the user approves "open the PR," that does not also approve `gh pr merge`.
+
+### Post-PR updates (full template re-review)
+
+When the user approves a post-PR update, do a **full review of `.github/PULL_REQUEST_TEMPLATE.md` against cumulative work-since-PR**, not just an append:
+
+1. Re-read the PR template.
+2. Re-read the current PR (`gh pr view <num> --json title,body`).
+3. Walk every template section. Decide which need updating:
+   - **Title**: Keep if work still fits the original framing (e.g., original "ship apples" + new "ship fuji apples" — title still accurate). Update if scope materially shifted (e.g., original "ship apples" + new "ship oranges" — title becomes "ship apples and oranges").
+   - **Summary** / **Changes** / **Files Changed table** / **Beads** / **Test Plan**: Update each section that the new commits affect.
+4. Present the proposed title + body diff to the user.
+5. After approval, run `gh pr edit --title ... --body ...`.
+
+This is a fuller pass than a one-line append because the PR is the team's view of what this work is. Drift between the PR description and the actual diff is misleading — fix it whenever new work lands.
+
+### Autonomy instructions do not authorize gated actions
+
+A standing instruction like "work without stopping for clarifying questions" is **scope authorization** — approval to take judgment calls about approach, file structure, naming, sequencing, and similar local decisions. It is NOT push-to-protected, force-push, PR-create, PR-edit, PR-merge, or external-post authorization. Treat the gate as durable across the whole session unless the user explicitly says "and you can [specific gated action] without asking" — those words must be present.
+
+If the user says "ship it," that is approval for that one gated action in the immediate conversation context. It does not stand for the rest of the session.
+
+### Why this gate exists
+
+Procedural step lists (e.g., the **Pull Requests** section below) describe the eventual flow from local work to merged PR. They do NOT authorize chaining the public steps without a user checkpoint. The default is: pause at the publication boundary every time, even when the workflow file lists the next step.
+
+The most common failure mode is treating "the workflow says to create the PR next" as permission to create the PR next. The workflow describes what eventually happens; the user decides when each publication event happens.
+
+---
+
 ## Branching Strategy
 
 All work is done on feature branches that are merged to `main` via pull request.
@@ -479,6 +548,8 @@ git push
 
 > Always stage specific files. Avoid `git add .` — it can accidentally stage secrets, binaries, or temporary files.
 
+> Pushing to a feature branch is ungated and proceeds under autonomy. `git push --force`, pushing to `main`/protected branches, and any `gh pr ...` operation are gated — see [Confirmation Gates](#confirmation-gates-publication-intent).
+
 ### Changelog
 
 After completing a set of features, update `changelog.yaml`.
@@ -489,17 +560,19 @@ After completing a set of features, update `changelog.yaml`.
 
 When the feature branch is ready for merge:
 
-1. **Push the branch:**
+1. **Push the branch** (ungated — proceeds under autonomy):
    ```bash
    git push -u origin <branch-name>
    ```
 
-2. **Create PR using the project template:**
+2. **[GATE] Create PR using the project template:**
    ```bash
    gh pr create --title "<type>: <description>"
    ```
-   Read `.github/PULL_REQUEST_TEMPLATE.md` and fill in all sections per `rules/pull-requests.md`. The `gh` CLI auto-populates the body from the template when it exists.
+   See [Confirmation Gates](#confirmation-gates-publication-intent). At end-of-request, ask the user before running this command. Read `.github/PULL_REQUEST_TEMPLATE.md` and fill in all sections per `rules/pull-requests.md`. The `gh` CLI auto-populates the body from the template when it exists.
 
-3. **Request human review:** After creating the PR, always request human review before merging. **NEVER merge PRs to main without explicit human approval.**
+3. **[GATE] Subsequent commits to a branch with an open PR:** Push freely (ungated), but at end-of-request ask the user whether to update the PR title/body to reflect the new work. If approved, do a full template re-review per the [Post-PR updates procedure](#post-pr-updates-full-template-re-review).
 
-4. **Merge strategy:** Once approved, squash and merge to keep `main` history clean
+4. **[GATE] Request human review:** After creating the PR, always request human review before merging. **NEVER merge PRs to main without explicit human approval.**
+
+5. **[GATE] Merge:** Once approved, squash and merge to keep `main` history clean. Often the user does this via the GitHub UI; if you run `gh pr merge`, ask first.
