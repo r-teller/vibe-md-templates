@@ -2,13 +2,15 @@
 
 ## What Is This?
 
-A persistent status bar at the bottom of your Claude Code terminal that shows real-time token usage with color-coded warnings:
+A persistent status bar at the bottom of your Claude Code terminal that shows the model, current reasoning effort, and real-time token usage with color-coded warnings:
 
 ```
-Opus 4.5 | Used: 143k/200k | 6% until compact | in:0k cache:143k out:0k
+Opus 4.7 | high | Used: 143k/200k | 6% until compact | in:0k cache:143k out:0k
 ```
 
 **Why this matters for beginners:** Claude Code has a context window limit. When you hit it, the system "autocompacts" - summarizing your conversation to free up space. This can lose important details. The status line helps you stay aware of usage so you can proactively manage context (start fresh sessions, be concise, etc.) before autocompact kicks in.
+
+The **effort** segment shows the current reasoning effort level (`low`, `medium`, `high`, `xhigh`, `max`) and reflects mid-session `/effort` changes. It is omitted when the active model does not support the reasoning effort parameter.
 
 ---
 
@@ -34,6 +36,16 @@ The status line shows "% until compact" - how much usable space remains before a
 | **Yellow** | 20-40% until compact - Getting tight, consider wrapping up |
 | **Red + Bold** | <20% until compact - Danger zone, autocompact imminent |
 
+The **effort** segment is also color-coded so reasoning cost is glanceable:
+
+| Color | Effort Level |
+|-------|--------------|
+| **Dim** | `low` |
+| **Cyan** | `medium` |
+| **Yellow** | `high` |
+| **Magenta** | `xhigh` |
+| **Red + Bold** | `max` |
+
 ---
 
 ## Why "Until Compact" Instead of "Free"?
@@ -50,15 +62,20 @@ A naive "% free" calculation would show 28% free when you actually only have 4.6
 
 ## Manual Installation
 
-If you prefer to set this up manually instead of using `/setup-statusline`:
+If you prefer to set this up manually instead of using `/setup-statusline`, copy the ready-made script from this repo at [`scripts/statusline.sh`](../scripts/statusline.sh).
 
-### Step 1: Create the Script
+### Step 1: Install the Script
 
-Create file `~/.claude/statusline.sh`:
+```bash
+cp scripts/statusline.sh ~/.claude/statusline.sh
+chmod +x ~/.claude/statusline.sh
+```
+
+For reference, the script is reproduced below:
 
 ```bash
 #!/bin/bash
-# Claude Code Status Line - Autocompact-aware context tracking
+# Claude Code Status Line - Autocompact-aware context tracking + reasoning effort
 #
 # TO REMOVE THIS FEATURE:
 # 1. Delete this file: rm ~/.claude/statusline.sh
@@ -71,6 +88,8 @@ input=$(cat)
 MODEL=$(echo "$input" | jq -r '.model.display_name // "Unknown"')
 CONTEXT_SIZE=$(echo "$input" | jq -r '.context_window.context_window_size // 0')
 USAGE=$(echo "$input" | jq '.context_window.current_usage // null')
+# effort.level is absent when the current model does not support reasoning effort
+EFFORT=$(echo "$input" | jq -r '.effort.level // ""')
 
 # ANSI color codes
 RESET="\033[0m"
@@ -80,11 +99,24 @@ GREEN="\033[32m"
 YELLOW="\033[33m"
 RED="\033[31m"
 CYAN="\033[36m"
+MAGENTA="\033[35m"
 
 # HARDCODED: Autocompact buffer percentage (not exposed in statusLine JSON)
 # Claude Code reserves ~22.5% of context window as autocompact buffer.
 # Verify this value periodically by running /context and checking the buffer %.
 AUTOCOMPACT_BUFFER_PERCENT=22.5
+
+# Map effort level → color. Higher effort = warmer color so cost is glanceable.
+effort_color() {
+    case "$1" in
+        low)    printf "%b" "${DIM}" ;;
+        medium) printf "%b" "${CYAN}" ;;
+        high)   printf "%b" "${YELLOW}" ;;
+        xhigh)  printf "%b" "${MAGENTA}" ;;
+        max)    printf "%b" "${RED}${BOLD}" ;;
+        *)      printf "%b" "${DIM}" ;;
+    esac
+}
 
 if [ "$USAGE" != "null" ] && [ "$CONTEXT_SIZE" != "0" ]; then
     # Extract token breakdown
@@ -104,7 +136,6 @@ if [ "$USAGE" != "null" ] && [ "$CONTEXT_SIZE" != "0" ]; then
     if [ "$FREE_UNTIL_COMPACT" -lt 0 ]; then
         FREE_UNTIL_COMPACT=0
     fi
-    FREE_K=$((FREE_UNTIL_COMPACT / 1000))
     PERCENT_UNTIL_COMPACT=$((FREE_UNTIL_COMPACT * 100 / USABLE_CAPACITY))
 
     # Choose color based on % until autocompact
@@ -116,23 +147,24 @@ if [ "$USAGE" != "null" ] && [ "$CONTEXT_SIZE" != "0" ]; then
         FREE_COLOR="${GREEN}"
     fi
 
-    # Format: Model | Used/Total | % until compact | Breakdown
+    # Format: Model | [effort] | Used/Total | % until compact | Breakdown
     printf "${DIM}${CYAN}%s${RESET} ${DIM}|${RESET} " "$MODEL"
+    if [ -n "$EFFORT" ]; then
+        printf "%b%s${RESET} ${DIM}|${RESET} " "$(effort_color "$EFFORT")" "$EFFORT"
+    fi
     printf "${DIM}Used:${RESET} %dk/%dk " "$CURRENT_K" "$TOTAL_K"
     printf "${DIM}|${RESET} ${FREE_COLOR}%d%% until compact${RESET} " "$PERCENT_UNTIL_COMPACT"
     printf "${DIM}| in:%dk cache:%dk out:%dk${RESET}" "$((INPUT/1000))" "$(((CACHE_CREATE+CACHE_READ)/1000))" "$((OUTPUT/1000))"
 else
-    printf "${DIM}${CYAN}%s${RESET} ${DIM}| Context: Ready${RESET}" "$MODEL"
+    printf "${DIM}${CYAN}%s${RESET}" "$MODEL"
+    if [ -n "$EFFORT" ]; then
+        printf " ${DIM}|${RESET} %b%s${RESET}" "$(effort_color "$EFFORT")" "$EFFORT"
+    fi
+    printf " ${DIM}| Context: Ready${RESET}"
 fi
 ```
 
-### Step 2: Make Executable
-
-```bash
-chmod +x ~/.claude/statusline.sh
-```
-
-### Step 3: Update Settings
+### Step 2: Update Settings
 
 Add to `~/.claude/settings.json`:
 
@@ -146,7 +178,7 @@ Add to `~/.claude/settings.json`:
 }
 ```
 
-### Step 4: Restart Claude Code
+### Step 3: Restart Claude Code
 
 ---
 
@@ -210,15 +242,19 @@ If Claude Code changes its autocompact buffer:
 AUTOCOMPACT_BUFFER_PERCENT=25  # or whatever the new value is
 ```
 
+### Hide the Effort Segment
+
+If you don't want the reasoning effort shown, replace the `effort_color` block and the two `if [ -n "$EFFORT" ]` branches with no-ops, or simply set `EFFORT=""` after the `jq` parse line.
+
 ---
 
 ## How It Works
 
 1. Claude Code calls your script with JSON payload via stdin
-2. Script parses context window stats
+2. Script parses context window stats and the optional `effort.level` field
 3. Script calculates **usable capacity** = context size × 77.5%
 4. Script calculates **% until compact** = remaining usable tokens ÷ usable capacity
-5. Script outputs formatted, colorized text
+5. Script outputs formatted, colorized text (effort segment is omitted when the active model does not expose `effort.level`)
 6. Claude Code displays output as a persistent status bar
 
 **Note:** This config lives in `~/.claude/` so it applies globally to all projects.
