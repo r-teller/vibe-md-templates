@@ -1,0 +1,5 @@
+# Local Claude Code settings (per-user permissions, hooks, etc.)
+.claude/settings.local.json
+
+# Scratch / working directory for upstream patches and ad-hoc artifacts
+.tmp/
