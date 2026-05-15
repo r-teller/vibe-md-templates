@@ -3,6 +3,7 @@ name: navigator
 description: Read-only orientation agent for /leroy — scans project context and returns a compressed summary for session startup.
 tools: Read, Grep, Glob, Bash
 model: sonnet
+effort: low
 tier: builder
 version: 1.1.0
 created: 2026-03-21

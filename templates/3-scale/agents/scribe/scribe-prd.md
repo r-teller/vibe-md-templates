@@ -2,7 +2,8 @@
 name: scribe-prd
 description: "Draft or update the Product Guidance section of architecture.md. Turns rough ideas into structured vision, personas, and exclusions with initial work items for execution."
 tools: Read, Write, Edit, MultiEdit, Grep, Glob, LS
-model: sonnet
+model: opus
+effort: high
 permissionMode: default
 color: green
 ---

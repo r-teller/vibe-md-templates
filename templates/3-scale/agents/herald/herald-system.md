@@ -4,6 +4,7 @@ description: Establishes, extends, and documents design systems including tokens
 tools: Read, Write, Edit, Grep, Glob, Bash, WebSearch
 # Optional tools: WebSearch for researching design system patterns and component libraries.
 model: sonnet
+effort: medium
 version: 1.0.0
 created: 2026-03-21
 changelog:

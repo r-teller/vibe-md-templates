@@ -3,6 +3,7 @@ name: navigator
 description: Session orientation and work planning agent. Routes to recon (session startup), survey (complex planning), or maintenance (quick fixes/chores) based on whether work item IDs are provided and their metadata.
 tools: Task, Read, Grep, Glob, LS, Bash
 model: sonnet
+effort: low
 tier: scale
 version: 2.1.0
 created: 2026-03-21

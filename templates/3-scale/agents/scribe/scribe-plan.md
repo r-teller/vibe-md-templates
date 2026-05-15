@@ -2,7 +2,8 @@
 name: scribe-plan
 description: "Facilitate a planning session to clarify goals, constraints, sequencing, and next steps. Produces an actionable plan with owners and dates."
 tools: Read, Write, Edit, MultiEdit, Grep, Glob, LS, Bash
-model: sonnet
+model: opus
+effort: high
 permissionMode: default
 ---
 

@@ -3,6 +3,7 @@ name: herald-review
 description: Reviews UI/UX for usability, consistency, and user experience issues. Provides actionable feedback using heuristic evaluation principles.
 tools: Read, Grep, Glob, Bash
 model: sonnet
+effort: high
 version: 1.0.0
 created: 2026-03-21
 changelog:

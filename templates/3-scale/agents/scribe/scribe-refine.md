@@ -3,6 +3,7 @@ name: scribe-refine
 description: "Walk one or more triage:backlog or triage:triaged beads and promote them to triage:ready by inlining the source PRD/spec section, applying the appropriate work-item-templates.md template, and validating against the Readiness Checklist. Use just-in-time before claim, not en masse."
 tools: Read, Write, Edit, MultiEdit, Grep, Glob, LS, Bash
 model: sonnet
+effort: medium
 tier: scale
 version: 1.0.0
 created: 2026-05-01

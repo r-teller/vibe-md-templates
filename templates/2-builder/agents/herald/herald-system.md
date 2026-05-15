@@ -3,6 +3,7 @@ name: herald-system
 description: Establishes, extends, and documents design systems including tokens, components, patterns, and visual language standards.
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: sonnet
+effort: medium
 version: 1.0.0
 created: 2026-03-21
 changelog:

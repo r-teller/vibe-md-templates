@@ -5,6 +5,7 @@ tools: Read, Grep, Glob, Bash, mcp__playwright__browser_snapshot, mcp__playwrigh
 # Optional tools (require MCP): Playwright for testing keyboard navigation, focus management, screen reader behavior.
 # Remove Playwright tools if playwright MCP server is not configured.
 model: sonnet
+effort: medium
 version: 1.0.0
 created: 2026-03-21
 changelog:

@@ -5,6 +5,7 @@ tools: Read, Write, Edit, Grep, Glob, Bash, mcp__playwright__browser_take_screen
 # Optional tools (require MCP): Playwright for capturing prototype screenshots.
 # Remove Playwright tools if playwright MCP server is not configured.
 model: sonnet
+effort: medium
 version: 1.0.0
 created: 2026-03-21
 changelog:

@@ -3,6 +3,7 @@ name: navigator-survey
 description: Builds detailed, sequenced implementation plans for complex or multi-item work. Reads source code, maps dependencies, and produces per-item scope with handoff criteria.
 tools: Read, Grep, Glob, LS, Bash
 model: opus
+effort: high
 tier: scale
 version: 1.2.0
 created: 2026-03-21

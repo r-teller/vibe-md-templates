@@ -3,6 +3,7 @@ name: navigator-recon
 description: Session orientation agent. Reads handoff, changelog, and work item state. Returns raw structured data for /leroy to format.
 tools: Read, Grep, Glob, LS, Bash
 model: sonnet
+effort: low
 tier: scale
 version: 1.2.0
 created: 2026-03-21

@@ -3,6 +3,7 @@ name: herald-prototype
 description: Creates wireframes, mockups, and UI specifications for new features. Translates requirements into visual designs.
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: sonnet
+effort: medium
 version: 1.0.0
 created: 2026-03-21
 changelog:

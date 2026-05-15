@@ -2,7 +2,8 @@
 name: quartermaster-feature-fit
 description: Analyzes how new features should be integrated into the existing architecture, recommends implementation approaches, identifies dependencies, and provides integration guidance.
 tools: Read, Grep, Glob, LS, Bash
-model: sonnet
+model: opus
+effort: high
 permissionMode: default
 color: blue
 ---

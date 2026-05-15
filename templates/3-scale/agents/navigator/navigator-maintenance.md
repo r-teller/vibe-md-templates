@@ -3,6 +3,7 @@ name: navigator-maintenance
 description: Produces concise action plans for simple, isolated work items — bugs, small chores, config tweaks, doc fixes, minor refactors. Fast and lightweight.
 tools: Read, Grep, Glob, LS, Bash
 model: sonnet
+effort: low
 tier: scale
 version: 1.2.0
 created: 2026-03-21

@@ -5,6 +5,7 @@ tools: Read, Grep, Glob, Bash, WebSearch, mcp__playwright__browser_navigate, mcp
 # Optional tools (require MCP): WebSearch for UX research, Playwright for live UI review.
 # Remove Playwright tools if playwright MCP server is not configured.
 model: sonnet
+effort: high
 version: 1.0.0
 created: 2026-03-21
 changelog:

@@ -2,7 +2,8 @@
 name: quartermaster-tech-review
 description: Reviews current technical approach, architecture, and implementation for gaps, concerns, tech debt, and improvement opportunities. Provides actionable recommendations.
 tools: Read, Grep, Glob, LS, Bash
-model: sonnet
+model: opus
+effort: high
 permissionMode: default
 color: blue
 ---

@@ -2,7 +2,8 @@
 name: scribe-prd
 description: Draft or update a Product Requirements Document. Turns rough ideas into structured requirements with user stories and acceptance criteria.
 tools: Read, Write, Edit, MultiEdit, Grep, Glob, LS
-model: sonnet
+model: opus
+effort: high
 permissionMode: default
 color: green
 ---

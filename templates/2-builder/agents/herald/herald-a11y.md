@@ -3,6 +3,7 @@ name: herald-a11y
 description: Reviews UI for accessibility compliance, WCAG conformance, and inclusive design. Provides remediation guidance.
 tools: Read, Grep, Glob, Bash
 model: sonnet
+effort: medium
 version: 1.0.0
 created: 2026-03-21
 changelog:

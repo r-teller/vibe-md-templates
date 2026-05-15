@@ -3,6 +3,7 @@ name: scribe-brief
 description: "Draft a concise executive brief, decision memo, or summary document. Produces tight 1-2 page documents for quick alignment."
 tools: Read, Write, Edit, MultiEdit, Grep, Glob, LS
 model: sonnet
+effort: medium
 permissionMode: default
 color: green
 ---

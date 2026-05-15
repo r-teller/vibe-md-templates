@@ -3,6 +3,7 @@ name: quartermaster-backlog-review
 description: Reviews backlog items in beads, analyzes priorities and dependencies, and recommends which work to tackle next based on project goals, technical readiness, and strategic value.
 tools: Read, Grep, Glob, LS, Bash
 model: sonnet
+effort: medium
 permissionMode: default
 color: blue
 ---

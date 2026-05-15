@@ -3,6 +3,7 @@ name: quartermaster-coordination
 description: Coordinates between Quartermaster recommendations and Scribe for backlog management. Produces structured handoffs for Scribe to execute beads operations.
 tools: Task, Read, Grep, Glob, LS
 model: sonnet
+effort: low
 permissionMode: default
 color: blue
 ---
