@@ -1,202 +1,110 @@
-# Vibe MD Templates
+# Templates
 
-A comprehensive collection of Markdown templates designed to streamline AI-assisted software development workflows. These templates provide structured documentation frameworks that help both developers and AI assistants understand project requirements, architecture, and implementation strategies.
+Templates are organized by project complexity. Each tier is a self-contained `.claude/` directory — copy the one that matches your project and you're ready to go.
 
-## 🎯 Purpose
+## Choosing a Tier
 
-This repository contains a set of interconnected Markdown templates that serve as context files for AI development assistants (like Claude, ChatGPT, etc.). The templates are designed to:
+> **What are you building?**
 
-- **Standardize project documentation** across different development scenarios
-- **Enable autonomous AI development** by providing clear context and constraints
-- **Facilitate consistent project setup** for students and indie developers
-- **Support both local and cloud-based applications** with appropriate templates
-- **Integrate issue-based planning and execution** through beads (`bd`) workflow tracking
+### 1-starter — "I'm exploring"
 
-## 📁 Template Structure
+Demo, prototype, script, hackathon, learning exercise. Just you, lives days to weeks. If it breaks you restart.
 
-Each template serves a specific purpose in the development workflow:
+**5 entries:** `claude.md`, `prd.md`, `infra.md`, `changelog.md`, `commands/`
 
-| File              | Purpose                                                             | Priority |
-| ----------------- | ------------------------------------------------------------------- | -------- |
-| `claude.md`       | Master context file with conflict resolution rules                  | High     |
-| `prd.md`          | Product Requirements Document - features and goals                  | High     |
-| `infra.md`        | Infrastructure and technical foundation                             | High     |
-| `workflow.md`     | Development workflow, feature-based planning, and execution process | High     |
-| `security.md`     | Security requirements and best practices                            | Medium   |
-| `sbom.md`         | Software Bill of Materials - approved dependencies                  | Medium   |
-| `tests.md`        | Testing strategy and frameworks                                     | Low      |
-| `changelog.md`    | Version history and change tracking                                 | Low      |
-| `first_prompt.md` | Interactive setup guide for populating templates                    | Utility  |
+Plain markdown changelog (Keep-a-Changelog format). No beads, no rules, no agents, no hooks. Just enough structure to keep sessions coherent.
 
-## 🚀 Quick Start
+### 2-builder — "I'm shipping something"
 
-1. **Clone or download** this repository
-2. **Copy the templates** to your new project directory
-3. **Run the interactive setup** by following the `first_prompt.md` guide
-4. **Initialize beads** — Run `bd quickstart` to set up issue tracking for the project
-5. **Customize each template** with your project-specific information
-6. **Use with your AI assistant** to build and manage features
+Internal tool, MVP, side project with real users. Small team (1-5), lives weeks to months. If it breaks someone notices.
 
-### Example Usage
+**12 entries:** `claude.md`, `prd.md`, `infra.md`, `security.md`, `tests.md`, `changelog.yaml`, `handoff.yaml`, `starter-permissions.json`, `commands/`, `rules/` (workflow.md, standards.md, pull-requests.md), `agents/` (herald, navigator.md, quartermaster, scribe), `skills/` (herald, quartermaster, scribe)
+
+Adds beads tracking (or `none` for no formal tracker), coding standards to prevent AI drift, security/tests scaffolding, structured handoff between sessions, and four agent systems for planning/architecture/UX work.
+
+### 3-scale — "I'm running something"
+
+Production app, multi-month codebase, multiple contributors. Lives months to years. If it breaks users are affected and money/trust is at stake.
+
+**Adds to builder:** `architecture.md`, `backend.md`, `frontend.md`, `data-model.md`, `hooks/` (session-start.sh, token-tracking.sh), `agents/navigator/` specialist subagents (maintenance, recon, survey), `rules/work-item-templates.md` (~1100-line cynefin/sizing/readiness framework, tracker-agnostic), `rules/development-standards.md` (CORRECT/WRONG patterns scaffold), modular workflow files (`workflow-planning.md`, `workflow-execution.md`, `workflow-session.md`, `workflow-agents.md`).
+
+Adds split context files for large codebases, hooks for session lifecycle, navigator subagents for token-efficient session starts, formal issue templates with cynefin classification (clear/complicated/complex/chaotic/disorder), and modular workflow rules organized by lifecycle phase.
+
+## Decision Tree
+
+1. **Will this code outlive the week?** No → tier 1. Yes → continue.
+2. **Will I come back with multiple sessions?** No → tier 1. Yes → tier 2 or higher.
+3. **Do I want hooks, navigator subagents, modular workflow rules, cynefin classification?** No → tier 2. Yes → tier 3.
+
+The 1→2→3 axis is **size/seriousness** — how big and long-lived is this project?
+
+## Extensions
+
+Extensions are **opt-in modules** that layer additional capability on top of a chosen tier. They represent a *philosophy fork* (do you want this?), not a complexity step.
+
+### `extensions/metrics`
+
+**Adds to tier 3:** Per-segment effort tracking, phase-aware token measurement, cynefin-tagged metrics collection in `.claude/metrics.jsonl`, orphan detection, multi-bead coordinate-phase tracking. Replaces tier 3's basic `token-tracking.sh` with the 871-line phase-aware version and adds `schemas/metrics.schema.json`.
+
+**Pick this if** you want measurable data on your own development patterns: how long features actually take, which cynefin domains correlate with overruns, where token burn concentrates by phase. Useful on long-term codebases where the data compounds.
+
+**Skip this if** you'd rather not standardize on the cynefin/phase taxonomy or you don't need empirical effort metrics.
+
+When the metrics extension is enabled, `<!-- metrics:on -->...<!-- /metrics:on -->` blocks already present in tier 3 files are preserved (their content stays in your project's claude.md, gogogo.md, leroy.md, wrapup.md, workflow-execution.md, workflow-session.md). Without the extension, those blocks are stripped during bootstrap.
+
+See `extensions/metrics/README.md` for details on data collected, queries, and enable/disable instructions.
+
+## Usage
+
+The supported entrypoint for new projects is `scripts/bootstrap.sh`:
 
 ```bash
-# Create a new project directory
-mkdir my-awesome-app
-cd my-awesome-app
+# Bootstrap a new project (interactive — prompts for tier, tracker)
+scripts/bootstrap.sh
 
-# Copy the templates
-cp /path/to/vibe-md-templates/*.md .
+# Bootstrap a new project, non-interactive
+scripts/bootstrap.sh --tier builder --tracker beads
 
-# Follow the first_prompt.md guide to populate the templates
-# Run `bd quickstart` to initialize beads issue tracking
-# Then use with your AI assistant to build and manage work items
+# Bootstrap with the metrics extension (tier 3 + beads required)
+scripts/bootstrap.sh --tier scale --tracker beads --metrics high
 ```
 
-## 🎨 Template Features
+You can also copy a tier directory directly: `cp -r templates/2-builder/. my-project/.claude/` — but `bootstrap.sh` is preferred because it processes `<!-- tracker:* -->` and `<!-- metrics:* -->` conditional blocks based on your choices.
 
-### Conflict Resolution System
+### Existing projects (work in progress)
 
-The templates include a sophisticated conflict resolution matrix that ensures AI assistants make consistent decisions when different documentation sources conflict.
+For adding the kit to an existing project or migrating between tiers, see `scripts/WIP/README.md`. The conversion (`scripts/WIP/convert.sh`) and update (`scripts/WIP/update.sh`) scripts are functional but experimental — their behavior across edge cases hasn't been fully validated yet.
 
-### Issue-Based Planning with Beads
+## Tier File Reference
 
-The workflow uses beads (`bd`) for issue tracking and work management:
+| Path | 1-starter | 2-builder | 3-scale |
+|------|:-------:|:-------:|:-----:|
+| `claude.md` | x | x | x |
+| `prd.md` | x | x | x |
+| `infra.md` | x | x | x |
+| `changelog.md` (MD format) | x | | |
+| `changelog.yaml` (structured) | | x | x |
+| `handoff.yaml` | | x | x |
+| `security.md` | | x | x |
+| `tests.md` | | x | x |
+| `architecture.md` | | | x |
+| `backend.md` | | | x |
+| `frontend.md` | | | x |
+| `data-model.md` | | | x |
+| `starter-permissions.json` | | x | x |
+| `commands/` | x | x | x |
+| `rules/workflow.md` | | x | (index) |
+| `rules/workflow-{planning,execution,session,agents}.md` | | | x |
+| `rules/standards.md` | | x | x |
+| `rules/pull-requests.md` | | x | x |
+| `rules/work-item-templates.md` | | | x |
+| `rules/development-standards.md` | | | x |
+| `agents/{herald,quartermaster,scribe}/` | | x | x |
+| `agents/navigator.md` | | x | x |
+| `agents/navigator/` (subagent specialists) | | | x |
+| `hooks/` | | | x |
+| `skills/` | | x | x |
 
-- Create fine-grained issues with `bd create "Task description" --type feature`
-- Track dependencies, priorities, and labels across issues
-- View ready work with `bd ready --json` and manage status with `bd update`
+## 0-legacy
 
-### Technology Agnostic
-
-Templates work with any programming language or framework:
-
-- **Local Applications**: Python scripts, desktop apps, CLI tools
-- **Web Applications**: Next.js, React, Vue, vanilla JavaScript
-- **Mobile Applications**: React Native, Flutter, native development
-- **Backend Services**: Node.js, Python, Go, Rust
-
-### Security-First Approach
-
-Built-in security considerations and best practices for:
-
-- Secret management
-- Dependency security
-- Authentication and authorization
-- Data sensitivity classification
-
-## 📋 Template Details
-
-### Core Templates (Required)
-
-**`claude.md`** - The master context file that:
-
-- Lists all required context files
-- Defines conflict resolution precedence
-- Establishes global project conventions
-
-**`prd.md`** - Product Requirements Document that captures:
-
-- Project goals and user stories
-- Feature specifications
-- UI/UX requirements
-- Scope limitations
-- Identifies initial features to be tracked as beads issues
-
-**`infra.md`** - Infrastructure documentation covering:
-
-- Technology stack and frameworks
-- Development environment setup
-- Deployment architecture
-- Data storage strategies
-
-**`workflow.md`** - Development process that defines:
-
-- Issue creation and execution with beads (`bd`)
-- Work tracking with priorities, dependencies, and labels
-- Branching strategy and PR workflows
-- Git commit workflows with issue references
-- Self-optimization routines
-- Multi-agent coordination
-
-### Supporting Templates (Recommended)
-
-**`security.md`** - Security framework including:
-
-- Data sensitivity classification
-- Authentication methods
-- Dependency security policies
-- Secrets management
-
-**`sbom.md`** - Software Bill of Materials with:
-
-- Approved technology stack
-- Version management strategy
-- Documentation links
-- Update policies
-
-**`tests.md`** - Testing strategy covering:
-
-- Testing philosophy and goals
-- Framework selection
-- Key test scenarios
-- Quality assurance processes
-
-**`changelog.md`** - Version tracking with:
-
-- Semantic versioning rules
-- Change categorization
-- Release notes format
-
-## 🛠️ Customization
-
-Each template includes:
-
-- **Clear placeholders** for project-specific information
-- **Example content** for common scenarios
-- **Guided questions** to help populate fields
-- **Best practice recommendations**
-- **Integration-ready structure** for beads-based workflow tracking
-
-## 🤝 Contributing
-
-We welcome contributions! Please:
-
-1. **Fork the repository**
-2. **Create a feature branch**
-3. **Make your improvements**
-4. **Submit a pull request**
-
-### Areas for Contribution
-
-- Additional template variants for specific frameworks
-- More example scenarios and use cases
-- Improved conflict resolution rules
-- Additional security best practices
-- Testing strategy enhancements
-- Enhancements for beads-based planning and workflow automation
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- Inspired by the need for consistent AI-assisted development workflows
-- Built for the developer community to streamline project setup
-- Designed to work with various AI assistants and development tools
-- Updated to support beads-based issue tracking and autonomous execution
-
-## 📞 Support
-
-If you have questions or need help:
-
-1. **Check the examples** in each template file
-2. **Review the first_prompt.md** interactive setup guide
-3. **Open an issue** for bugs or feature requests
-4. **Start a discussion** for questions or ideas
-
----
-
-**Happy coding! 🚀**
-
-_These templates are designed to make AI-assisted development more consistent, secure, and feature-driven. Use them as a foundation and customize them to fit your specific project needs._
+The original flat templates from before the tier system. No longer updated. Kept for reference only.

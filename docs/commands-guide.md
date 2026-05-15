@@ -1,86 +1,46 @@
-# Commands Guide
+# Commands & Skills Guide
 
-Commands are **conversational automation tools** that live in your `.claude/commands/` directory. They guide you through specific tasks using structured, interactive dialogues with Claude Code. Think of them as "smart shortcuts" that combine knowledge of your project context with step-by-step assistance.
-
-Unlike templates (which provide static context), commands are **dynamic and interactive** - they ask questions, gather information, make decisions, and directly update your project files.
-
-## What Commands Do
-
-Commands help you:
-
-- Run common workflows with guided assistance
-- Maintain consistency across repetitive tasks
-- Reduce context switching and cognitive load
-
-**Remember:** Commands are tools to make your workflow smoother, not rigid scripts. Feel free to adapt them to your specific needs!
-
-## Create a Command
-You can use the [create-command.prompt](../prompts/create-command.prompt) prompt to create the command. 
-
-Then add the command to your `.claude/commands/` directory.
-
-## Available Commands
-
-### `setup-statusline.md` - Context Status Line Setup
-
-**Purpose:** Configure a persistent status bar showing real-time token usage at the bottom of your terminal.
-
-**What it does:**
-1. Checks if `jq` is installed (required dependency)
-2. Creates `~/.claude/statusline.sh` with the status line script
-3. Updates `~/.claude/settings.json` to enable the status line
-4. Explains what was installed and how to verify
-
-**Why use it:** The status line shows "% until compact" - how much context remains before autocompact triggers. This helps you:
-- Know when to start a fresh session
-- Avoid losing important context to autocompact
-- Stay aware of token usage during longer sessions
-
-**This is a one-time setup** that applies to all Claude Code sessions across all projects.
-
-**Example usage:**
-
-```
-/setup-statusline
-```
-
-After running, restart Claude Code to see the status bar.
+Commands and skills live inside each template tier under `commands/`, `skills/`, and `agents/`. The available set and behavior vary by tier.
 
 ---
 
-### `gogogo.md` - Session Startup
+## Session Management
 
-**Purpose:** Start a new Claude Code session by loading project context, checking git status, and preparing for work.
+### `/gogogo` -- Full Session Startup
 
-**What it does:**
-1. Checks if your dev server is running (and starts it if needed)
-2. Reviews git status and recent commits
-3. Loads all project context files (claude.md, prd.md, workflow.md, infra.md)
-4. Checks beads (`bd ready`, `bd list`) for in-progress and pending issues
-5. Summarizes recent changelog entries
-6. Presents options for what to work on
+**Tiers:** All (varies by tier)
 
-**Example usage:**
+Reads project docs, checks for handoff notes from previous sessions, reviews pending work, and orients you for the current session.
+
+- **Starter:** Reads core docs (claude.md, PRD, infra, changelog).
+- **Builder/Scale:** Also checks beads backlog, reads handoff.md, runs navigator agent.
 
 ```
 /gogogo
 ```
 
----
+### `/leroy` -- Lightweight Startup
 
-### `wrapup.md` - Session Wrap-up
+**Tiers:** Builder, Scale
 
-**Purpose:** Cleanly close a Claude Code session by committing changes, syncing beads, and creating a handoff for the next session.
+Quick startup via the navigator agent. Delegates heavy context reads to a subagent, keeping the main conversation lean. Saves ~2-4K tokens compared to `/gogogo`.
 
-**What it does:**
-1. Commits any uncommitted changes
-2. Updates beads issue statuses (`bd close`, `bd update`)
-3. Syncs beads with git (`bd sync`)
-4. Runs build verification
-5. Provides a session summary (completed, in progress, blockers)
-6. Pushes to remote and creates a handoff message
+**When to use which:**
+- `/gogogo` — First session on a project, complex cross-cutting work, or when you need all context files in the main conversation.
+- `/leroy` — Continuing previous work, focused on a specific bead, or long-running projects where token budget matters.
 
-**Example usage:**
+```
+/leroy
+```
+
+### `/wrapup` -- Session Wrapup
+
+**Tiers:** All (varies by tier)
+
+Verifies work, writes a handoff note for the next session, and runs a brief retro.
+
+- **Starter:** Verifies changes, writes handoff.md.
+- **Builder/Scale:** Also logs issues to beads, captures doc gaps in enhancements.md.
 
 ```
 /wrapup
@@ -88,181 +48,155 @@ After running, restart Claude Code to see the status bar.
 
 ---
 
-### `story.md` - Add Feature to PRD
+## Planning & Features
 
-**Purpose:** Conversational tool to add new feature user stories to your existing PRD.
+### `/story` -- Add Features to PRD
 
-**Example usage:**
+**Tiers:** All (varies by tier)
+
+Interactive feature planning. Walks through defining a feature and adds it to the PRD.
+
+- **Starter:** Adds a simplified feature entry.
+- **Builder/Scale:** Full user story format with acceptance criteria.
 
 ```
-/story export my data to PDF
+/story
 ```
 
 ---
 
-## Prompt Engineering Commands
+## Prompt Engineering
 
-These commands help you create and improve prompts for AI interactions. They use the **R.G.C.O.A. framework** (Role, Goal, Context, Output, Ask/Refinement) to ensure your prompts are comprehensive and effective.
+### `/create-prompt` -- R.G.C.O.A. Framework Prompt Builder
 
-### `create-prompt.md` - Build New Prompts
+**Tiers:** All
 
-**Purpose:** Transform a basic idea into a well-structured prompt using the R.G.C.O.A. framework.
-
-**What it does:**
-1. Takes your rough idea (e.g., "help with code reviews")
-2. Asks targeted questions to understand role, audience, format, and tone
-3. Builds a complete, structured prompt ready for use with any LLM
-
-**Why use it:** Vague prompts get vague results. This command guides you through adding the specificity that makes AI responses dramatically more useful.
-
-**Example usage:**
+Builds a structured prompt using the Role, Goal, Context, Output, Audience framework.
 
 ```
 /create-prompt
 ```
 
-Or with an initial idea:
+### `/create-research-prompt` -- Deep Research Prompt Builder
 
-```
-/create-prompt help me write better error messages for my API
-```
+**Tiers:** All
 
----
-
-### `create-research-prompt.md` - Build Deep Research Prompts
-
-**Purpose:** Create prompts optimized for in-depth research tasks like competitive analysis, technical deep-dives, or market research.
-
-**What it does:**
-1. Takes your research topic
-2. Asks about scope (time range, sources, depth)
-3. Identifies what to exclude (outdated info, things you already know)
-4. Structures output requirements (citations, uncertainty flags, themes)
-5. Builds a comprehensive research prompt
-
-**Why use it:** Research prompts need additional structure that general prompts don't—scope boundaries, source preferences, and explicit handling of uncertainty. This command ensures you don't miss critical research parameters.
-
-**Example usage:**
+Builds a prompt optimized for deep research tasks with multi-source analysis.
 
 ```
 /create-research-prompt
 ```
 
-Or with a topic:
+### `/improve-prompt` -- Fix Existing Prompts
 
-```
-/create-research-prompt competitive analysis of AI coding assistants since 2023
-```
+**Tiers:** All
 
----
-
-### `improve-prompt.md` - Fix Existing Prompts
-
-**Purpose:** Review and improve a prompt that isn't working as expected.
-
-**What it does:**
-1. Takes an existing prompt (from a file or pasted directly)
-2. Understands what's going wrong (from your description or conversation context)
-3. Analyzes structural and clarity issues
-4. Applies targeted fixes while preserving original intent
-5. Explains what changed and why (for complex fixes)
-
-**Why use it:** When a prompt produces wrong formats, irrelevant responses, or misses the point, this command diagnoses the issue and fixes it without over-engineering.
-
-**Example usage:**
+Takes an existing prompt and improves it -- fixes ambiguity, adds structure, sharpens instructions.
 
 ```
 /improve-prompt
 ```
 
-Or with a file path:
-
-```
-/improve-prompt prompts/my-broken-prompt.md
-```
-
-**Tip:** If you've been discussing a problematic prompt in conversation, just run `/improve-prompt`—Claude will use the context to understand what needs fixing.
-
 ---
 
-## Context-Aware Features
+## Utility
 
-All prompt engineering commands are **context-aware**:
+### `/setup-statusline` -- Token Usage Status Bar
 
-- They read your conversation history to avoid asking redundant questions
-- They can reference your project files (`.claude/prd.md`, README, etc.) for context
-- They infer and confirm rather than asking everything from scratch
+**Tiers:** All
 
-This means if you've been discussing a feature and then run `/create-prompt`, Claude might say: "Based on our discussion about your authentication system, I'm assuming this prompt is for security-focused code review. Is that right?"
-
----
-
-## Agent System Commands
-
-Agent commands provide access to dispatcher systems that route requests to specialized sub-agents. They're designed for complex, multi-step workflows that benefit from focused expertise.
-
-### `scribe.md` - Document Creation & Planning
-
-**Purpose:** Routes document creation and planning requests to the appropriate specialist sub-agent.
-
-**Sub-agents:**
-- **scribe-init** — Project setup: populates templates, initializes beads
-- **scribe-opord** — PRD/OPORD drafting: turns ideas into structured requirements + beads issues
-- **scribe-2page** — Executive briefs: crisp decision memos and summaries
-- **scribe-co-planning** — Planning facilitation: goals, constraints, sequenced next steps
-
-**Key behaviors:**
-- Scribe executes all beads backlog operations (create, update, close, dependencies)
-- All planning output flows into beads issues—no floating artifacts
-- Reads project templates for context before producing documents
-
-**Example usage:**
+One-time setup. Configures a status bar showing token usage in your terminal.
 
 ```
-/scribe setup this repo using our templates and initialize beads
-/scribe draft a PRD for the payment processing feature
-/scribe write a two-page brief about the infrastructure migration
-/scribe run a planning session for Q2 roadmap
+/setup-statusline
 ```
 
 ---
 
-### `quartermaster.md` - Technical Architecture & Backlog Analysis
+## Skills (Builder + Scale Only)
 
-**Purpose:** Routes technical analysis requests to the appropriate specialist sub-agent.
+Skills are interactive dispatchers that route to specialist agents. Each skill has a top-level dispatcher and multiple specialist workers.
 
-**Sub-agents:**
-- **quartermaster-backlog-review** — Analyzes beads, recommends prioritized next work
-- **quartermaster-feature-fit** — Evaluates how to integrate new features architecturally
-- **quartermaster-tech-review** — Identifies gaps, tech debt, security concerns
-- **quartermaster-coordination** — Produces structured handoffs to Scribe for beads creation
+### `/scribe` -- Document Creation & Planning
 
-**Key behaviors:**
-- Quartermaster is **READ-ONLY** on beads—analyzes and recommends only
-- All backlog modifications go through Scribe via coordination handoffs
-- Grounds recommendations in actual codebase exploration
+Dispatcher for document and planning workflows.
 
-**Example usage:**
+**Specialists:**
+- **scribe-init** -- Project setup and doc scaffolding
+- **scribe-prd** -- Requirements gathering and PRD updates
+- **scribe-brief** -- Executive summaries and status reports
+- **scribe-plan** -- Planning sessions and milestone definition
 
 ```
-/quartermaster review the backlog and tell me what to work on next
-/quartermaster I want to add user notifications, what's the best way to integrate it?
-/quartermaster review the codebase for technical concerns
-/quartermaster the plan looks good, coordinate with scribe to create the issues
+/scribe
+> What would you like to work on?
+> "Update the PRD with the new auth flow"
+```
+
+### `/quartermaster` -- Technical Architecture & Backlog
+
+Dispatcher for architecture review and backlog management.
+
+**Specialists:**
+- **quartermaster-backlog-review** -- Backlog grooming and prioritization
+- **quartermaster-feature-fit** -- Evaluate whether a feature fits the current architecture
+- **quartermaster-tech-review** -- Technical design review
+- **quartermaster-coordination** -- Cross-cutting concern tracking
+
+```
+/quartermaster
+> What needs review?
+> "Review the database migration plan"
+```
+
+### `/herald` -- UI/UX Design & Accessibility
+
+Dispatcher for design review and accessibility auditing.
+
+**Specialists:**
+- **herald-review** -- UI/UX design review
+- **herald-system** -- Design system consistency
+- **herald-prototype** -- Prototype and wireframe generation
+- **herald-a11y** -- Accessibility audit and WCAG compliance
+
+```
+/herald
+> What should I look at?
+> "Audit the settings page for accessibility"
 ```
 
 ---
 
-### Agent Coordination Flow
+## Skill Coordination Flow
 
-The agents work together in a structured flow:
+Skills follow a read-then-write coordination pattern:
 
-1. **Quartermaster analyzes** — Reviews backlog, evaluates feature fit, identifies technical concerns
-2. **User approves** — Reviews recommendations before any action
-3. **Quartermaster coordinates** — Produces a structured handoff document for Scribe
-4. **Scribe executes** — Creates beads issues, sets dependencies, updates backlog
+1. **Quartermaster/Herald** analyze the codebase and beads backlog, then recommend changes (read-only on beads).
+2. **User** reviews and approves the recommendations.
+3. **Scribe** executes the approved changes -- updates PRD, creates/modifies beads, updates docs.
 
-This separation ensures:
-- All recommendations get human approval before execution
-- Technical analysis is decoupled from backlog writes
-- Full audit trail of who recommended what and when
+This prevents conflicting writes and keeps the user in control.
+
+---
+
+## Tier Availability Summary
+
+| Command/Skill | Starter | Builder | Scale |
+|---------------|---------|---------|-------|
+| `/gogogo` | Simplified | Full | Full + effort tracking |
+| `/leroy` | -- | Yes | Yes |
+| `/wrapup` | Simplified | Full | Full + bead linting |
+| `/story` | Simplified | Full | Full |
+| `/create-prompt` | Yes | Yes | Yes |
+| `/create-research-prompt` | Yes | Yes | Yes |
+| `/improve-prompt` | Yes | Yes | Yes |
+| `/setup-statusline` | Yes | Yes | Yes |
+| `/scribe` | -- | Yes | Yes |
+| `/quartermaster` | -- | Yes | Yes |
+| `/herald` | -- | Yes | Yes |
+
+---
+
+For template structure details, see [template-guide.md](template-guide.md).
+
+For setup instructions, see [quick-start.md](quick-start.md).

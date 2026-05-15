@@ -1,365 +1,146 @@
 # Template Guide
 
-Detailed explanation of each template file and how to use them effectively with Claude Code.
+Reference for the tier-based template structure. For tier selection guidance, see `templates/README.md`.
 
-## Overview
+---
 
-The template system creates a **context-driven architecture** where Claude Code understands your project through structured documentation. Each template serves a specific purpose and they work together to give Claude Code complete understanding of your project.
+## Understanding File Format
 
-## Template Hierarchy
+Command, skill, and rule files start with a metadata block between `---` markers (called "frontmatter"). This is configuration for the kit — you don't need to edit it:
 
-```
-claude.md           ← Master control file (READ THIS FIRST)
-├── prd.md          ← What you're building
-├── infra.md        ← How it's built
-├── workflow.md     ← How you work (and how features execute)
-├── security.md     ← How you stay safe
-├── sbom.md         ← What you depend on
-├── tests.md        ← How you ensure quality
-└── changelog.md    ← How you track changes
+```yaml
+---
+description: What this command does
+tier: builder
+version: 1.0.0
+---
 ```
 
----
-
-## Core Templates (Essential)
-
-### `claude.md` - Master Context File
-
-**Purpose:** The "brain" of your project that tells Claude Code how to understand and prioritize all other files.
-
-**Key Sections:**
-
-- **Required Context Files** - Lists which templates Claude Code should read
-- **Conflict Resolution Matrix** - Priority system when templates disagree
-- **Global Conventions** - Project-wide rules and standards
-
-**When to Update:**
-
-- When you add/remove template files
-- When you change the priority of different concerns
-- When you establish new global project rules
-- When introducing or updating beads-based workflow logic
-
-**Example Use Case:**
-
-```markdown
-## Required Context Files
-
-- **`prd.md`**: Product requirements for the task management app
-- **`infra.md`**: React + Firebase architecture details
-- **`security.md`**: User data protection requirements
-```
-
-### `prd.md` - Product Requirements Document
-
-**Purpose:** Defines WHAT you're building and WHY, focusing on user experience and business value. Also serves as the origin point for identifying **features** that will be tracked as beads issues.
-
-**Key Sections:**
-
-- **The Big Picture** - Project name, summary, target users, scope limitations
-- **The Features** - User stories in "As a [user], I want [action] so I can [goal]" format
-- **The Look and Feel** - Visual style, colors, key screens, and UI elements
-
-**When to Update:**
-
-- When adding new features or user stories
-- When changing target audience or scope
-- When updating UI/UX requirements
-- Before starting any new major feature
-- When identifying new features to track as beads issues
-
-**Best Practices:**
-
-- Write user stories from the user's perspective, not technical perspective
-- Be specific about what the app will NOT do (scope limitations)
-- Include enough UI detail for Claude Code to make good design decisions
-
-### `infra.md` - Infrastructure Documentation
-
-**Purpose:** Defines HOW your application is built technically - the foundation that everything else builds on.
-
-**Key Sections:**
-
-- **Technology Stack** - Languages, frameworks, databases, tools
-- **Development Environment** - Local setup requirements and procedures
-- **Architecture** - System design, data flow, component structure
-- **Deployment** - Hosting, CI/CD, environment management
-
-**When to Update:**
-
-- When changing technologies or frameworks
-- When updating development setup procedures
-- When modifying system architecture
-- When changing deployment or hosting strategies
-- When workflow introduces new environment-related plans or automation
-
-**Best Practices:**
-
-- Be specific about versions (React 18.2, not just "React")
-- Include reasoning for technology choices
-- Document any non-standard setup procedures
-
-### `workflow.md` - Development Workflow
-
-**Purpose:** Defines HOW you work - your development process, planning methodology, and quality standards.
-It also governs **beads-based issue tracking** using the `bd` CLI for work management.
-
-**Key Sections:**
-
-- **Session Startup** - How to orient with `bd ready`, `bd list`, and current work state
-- **Planning with Beads** - Issue creation, types, priorities, dependencies, and labels
-- **Branching Strategy** - Branch naming, PR workflows, and beads references in PRs
-- **Execution Process** - Status management (`open`, `in_progress`, `blocked`, `closed`)
-- **Self-Optimization** - How Claude Code improves its own planning or coding behavior
-
-**When to Update:**
-
-- When changing Git workflow or branching strategy
-- When updating code standards or review processes
-- When modifying beads issue conventions or execution rules
-- After retrospectives or process improvements
-- When refining how issues transition between statuses
-
-**Best Practices:**
-
-- Keep issues atomic and completable in a single focused session
-- Use dependencies (`--blocks`, `--parent`) to manage work order
-- Reference beads issue IDs in commits and PR descriptions
+Everything below the second `---` is the actual instructions Claude follows.
 
 ---
 
-## Supporting Templates (Recommended)
+## Template Hierarchy by Tier
 
-### `security.md` - Security Framework
-
-**Purpose:** Ensures your application is built with security-first principles and proper risk management.
-
-**Key Sections:**
-
-- **Data Sensitivity** - Classification of different types of data
-- **Authentication & Authorization** - User management and access control
-- **Dependencies & Supply Chain** - Third-party security policies
-- **Secrets Management** - How API keys and sensitive data are handled
-
-**When to Update:**
-
-- When handling new types of user data
-- When adding authentication or user management features
-- When integrating new third-party services
-- After security reviews or audits
-
-**Best Practices:**
-
-- Classify data sensitivity levels early
-- Be explicit about what should never be logged or stored
-- Include specific policies for API keys and secrets
-
-### `sbom.md` - Software Bill of Materials
-
-**Purpose:** Manages your project's dependencies, versions, and approved libraries to maintain consistency and security.
-
-**Key Sections:**
-
-- **Approved Stack** - Core technologies with specific versions
-- **Dependencies Policy** - Rules for adding new libraries
-- **Version Management** - Update strategy and compatibility requirements
-- **Documentation Links** - Quick access to official docs and resources
-
-**When to Update:**
-
-- When adding new dependencies or libraries
-- When updating major versions of existing dependencies
-- When changing policies about what types of libraries are acceptable
-- During regular security audits
-
-**Best Practices:**
-
-- Specify exact version numbers and update policies
-- Include reasoning for why specific libraries were chosen
-- Maintain links to security advisories and changelogs
-
-### `tests.md` - Testing Strategy
-
-**Purpose:** Defines your approach to quality assurance, testing frameworks, and coverage goals.
-
-**Key Sections:**
-
-- **Testing Philosophy** - Your approach to different types of testing
-- **Framework Setup** - Tools, configuration, and testing environment
-- **Key Scenarios** - Critical user journeys and edge cases to test
-- **Coverage Goals** - What percentage and types of coverage you aim for
-
-**When to Update:**
-
-- When changing testing frameworks or tools
-- When adding new types of testing (e2e, performance, etc.)
-- When updating coverage requirements or quality standards
-- After major workflow plan updates or when tests integrate with plan steps
-
-**Best Practices:**
-
-- Focus on testing user-critical paths, not just code coverage
-- Include performance and accessibility testing requirements
-- Specify both positive and negative test cases
-
-### `changelog.md` - Version History
-
-**Purpose:** Tracks project evolution, maintains version history, and provides context for changes over time.
-Significant completed beads issues should be logged with their issue ID and summary.
-
-**Key Sections:**
-
-- **Version Format** - Semantic versioning rules and numbering scheme
-- **Change Categories** - How to classify different types of changes
-- **Release Process** - Steps for creating and publishing releases
-- **Historical Entries** - Actual changelog entries for past versions
-
-**When to Update:**
-
-- After every significant change or feature addition
-- After completing beads issues or closing a set of related work
-- Before creating releases or deployments
-- When changing versioning strategy or release process
-- During project retrospectives
-
-**Best Practices:**
-
-- Follow semantic versioning (MAJOR.MINOR.PATCH)
-- Reference beads issue IDs in changelog entries (e.g., `Closes: AES-42`)
-- Include both what changed and why it changed
-
----
-
-## Template Interaction Patterns
-
-### Conflict Resolution
-
-When templates contain conflicting information, Claude Code follows this priority order:
-
-1. **Security & Supply Chain** (`security.md`, `sbom.md`) - Safety first
-2. **Runtime Environment** (`infra.md`) - Technical constraints
-3. **Global Conventions** (`claude.md`) - Project standards
-4. **Feature Requirements** (`prd.md`) - Business needs
-5. **Process & Workflow** (`workflow.md`) - Beads issue management and execution logic
-
-### Information Flow
+### Starter
 
 ```
-User Request → claude.md (routing) → Relevant templates
-  ↓
-workflow.md → Issue tracking with beads (`bd create`, `bd update`, `bd close`)
-  ↓
-infra.md / security.md → Technical and safety validation
-  ↓
-tests.md / changelog.md → Quality checks and update logs
+claude.md              <- Master context
+├── prd.md             <- What you're building (simplified)
+├── infra.md           <- How it's built
+└── changelog.md       <- Version history
 ```
 
-Claude Code reads `claude.md` first to understand which other templates are relevant, then consults those templates to plan and execute work tracked via beads.
+Minimal setup. No external dependencies. Good for trying the system or solo projects.
 
-### Maintenance Cadence
+### Builder
 
-**Weekly:**
+```
+claude.md              <- Master context
+├── prd.md             <- What you're building (full user stories)
+├── infra.md           <- How it's built
+├── security.md        <- Auth, secrets, data sensitivity
+├── tests.md           <- Testing strategy
+├── changelog.yaml     <- Structured version history
+├── handoff.yaml       <- Session handoff log
+└── rules/                (auto-loaded by Claude Code)
+    ├── workflow.md    <- Dev workflow with beads
+    ├── standards.md   <- Coding constraints
+    └── pull-requests.md <- PR template usage rule
+```
 
-- Review and update `changelog.md` with recent changes
-- Check `workflow.md` for process improvements
+Full documentation suite with beads integration. Supports skills and agents.
 
-**Monthly:**
+### Scale
 
-- Review `security.md` for new threats or data types
-- Update `sbom.md` with dependency changes and security patches
+```
+claude.md              <- Master context
+├── architecture.md    <- System overview, tech stack, product guidance, how to run
+├── backend.md         <- API routes, service patterns (on-demand)
+├── frontend.md        <- Pages, components, conventions (on-demand)
+├── data-model.md      <- Schema, ERD, migrations (on-demand)
+├── security.md        <- Auth, secrets, data sensitivity
+├── tests.md           <- Testing strategy
+├── changelog.yaml     <- Structured version history
+├── handoff.yaml       <- Session handoff log
+├── starter-permissions.json  <- Pre-approved permissions
+└── rules/                (auto-loaded by Claude Code)
+    ├── workflow.md    <- Full workflow + multi-agent coordination
+    ├── standards.md   <- Coding constraints
+    ├── pull-requests.md <- PR template usage rule
+    └── work-item-templates.md  <- Work item templates, cynefin classification, sizing, readiness gates
+```
 
-**Quarterly:**
-
-- Comprehensive review of `prd.md` for scope and priority changes
-- Update `infra.md` for architectural evolution
-- Review conflict resolution rules in `claude.md`
-
----
-
-## Common Patterns and Examples
-
-### For Web Applications
-
-Focus your templates on:
-
-- User authentication flows in `security.md`
-- Database and API architecture in `infra.md`
-- User journey testing in `tests.md`
-- Feature rollout process in `workflow.md`
-
-### For CLI Tools
-
-Emphasize:
-
-- Input validation and error handling in `security.md`
-- Installation and distribution in `infra.md`
-- Command interface design in `prd.md`
-- Integration testing in `tests.md`
-
-### For APIs and Services
-
-Prioritize:
-
-- Rate limiting and authentication in `security.md`
-- Scalability and performance in `infra.md`
-- Endpoint documentation in `prd.md`
-- Load and integration testing in `tests.md`
+Scale replaces Builder's collapsed files (prd.md, infra.md) with an expanded architecture. Product vision lives in `architecture.md` Product Guidance section. Feature specs live in beads. Technology decisions (formerly sbom.md) are a table in `architecture.md`.
 
 ---
 
-## Troubleshooting
+## Rules Directory
 
-### Claude Code isn't following my templates
-
-**Check:**
-
-- Is `claude.md` correctly listing all your template files?
-- Are there conflicts between templates that need resolution?
-- Do templates contain placeholder text instead of actual requirements?
-
-### Templates seem to contradict each other
-
-**Solution:**
-
-- Use the conflict resolution matrix in `claude.md`
-- Update the lower-priority template to align with higher-priority constraints
-- Add clarifying context to explain why certain decisions were made
-
-### Templates are too complex/detailed
-
-**Simplify:**
-
-- Start with just `claude.md`, `prd.md`, and `workflow.md`
-- Add other templates as your project grows
-- Focus on the most critical information first
-
-### Claude Code is making inconsistent decisions
-
-**Fix:**
-
-- Ensure all templates are up to date
-- Add more specific guidance in the relevant template
-- Check that `claude.md` conflict resolution rules are clear
+Files in `.claude/rules/` are auto-loaded by Claude Code into every conversation. This is where constraints belong -- workflow rules, coding standards, issue templates. They do not need to be read manually; Claude Code picks them up automatically.
 
 ---
 
-## Agent Integration
+## Key Differences Between Tiers
 
-The starter kit includes two agent systems (Scribe and Quartermaster) that read template files for context:
-
-- **Scribe** reads `prd.md`, `workflow.md`, and other context files when drafting documents or creating beads issues
-- **Quartermaster** reads `prd.md`, `infra.md`, `security.md`, and codebase files when analyzing feature fit or technical concerns
-
-Both agents respect the **Conflict Resolution Matrix** defined in `claude.md`. When agents make recommendations that touch on security or infrastructure constraints, they follow the same priority order:
-
-1. Security & Supply Chain (`security.md`, `sbom.md`)
-2. Runtime Environment (`infra.md`)
-3. Global Conventions (`claude.md`)
-4. Feature Requirements (`prd.md`)
-5. Process & Workflow (`workflow.md`)
-
-This means agent recommendations will flag conflicts with higher-priority constraints rather than silently overriding them.
+| Aspect | Starter | Builder | Scale |
+|--------|---------|---------|-------|
+| **Master context** | References 3 files | References 4 files + rules | References architecture + on-demand files + rules |
+| **Product spec** | `prd.md` (simplified) | `prd.md` (full user stories) | `architecture.md` Product Guidance + beads |
+| **Infrastructure** | `infra.md` (collapsed) | `infra.md` (collapsed) | `architecture.md` + `backend.md`, `frontend.md`, `data-model.md` |
+| **Changelog** | `changelog.md` (plain) | `changelog.yaml` (structured) | `changelog.yaml` (structured) |
+| **Workflow** | None | Base workflow with beads | Full workflow + multi-agent + Playwright |
+| **Work item templates** | None | None | `work-item-templates.md` with cynefin + sizing + readiness gates |
 
 ---
 
-**Remember:** Templates are living documents. They should evolve with your project and reflect your actual current state, not your ideal future state.
+## Conflict Resolution
+
+Priority order (highest wins):
+
+| Priority | Builder | Scale |
+|----------|---------|-------|
+| 1 | Security (`security.md`) | Safety (`security.md`) |
+| 2 | Infrastructure (`infra.md`) | Architecture (`architecture.md`) |
+| 3 | Standards (`rules/standards.md`) | Standards (`rules/standards.md`) |
+| 4 | Conventions (`claude.md`) | Conventions (`claude.md`) |
+| 5 | Features (`prd.md`) | Features (beads, `architecture.md` Product Guidance) |
+| 6 | Workflow (`rules/workflow.md`) | Workflow (`rules/workflow.md`) |
+
+---
+
+## Session Artifacts
+
+These files ship as empty skeletons with the template and get populated during sessions:
+
+- **`handoff.yaml`** -- Ships with an empty `entries: []` and a `template_entry` schema. `/wrapup` prepends a new entry each session. `/gogogo` and `/leroy` read `entries[0]` to orient. Builder+Scale only.
+- **`changelog.yaml`** -- Ships with an empty `entries: []` and a `template_entry` schema. `/wrapup` prepends a new entry with version, summary, and changes by area. Builder+Scale only.
+
+These files are created at runtime (not part of the initial template):
+
+- **`enhancements.md`** -- Doc gaps captured during sessions. Created by `/wrapup` step 5 when gaps are found. Reviewed periodically. Builder+Scale only.
+
+---
+
+## Additional Structure (Builder + Scale)
+
+Beyond the core docs, Builder and Scale tiers include:
+
+```
+commands/          <- Slash commands (/gogogo, /wrapup, /story, etc.)
+skills/            <- Interactive dispatchers (scribe, quartermaster, herald)
+agents/            <- Specialist workers (navigator, scribe-*, quartermaster-*, herald-*)
+.github/
+  PULL_REQUEST_TEMPLATE.md  <- PR template with beads integration
+```
+
+- **commands/** -- Each slash command is a markdown file that Claude Code loads when invoked.
+- **skills/** -- Dispatchers that route user requests to the right specialist agent.
+- **agents/** -- Specialist workers that perform focused tasks (e.g., scribe-prd writes requirements, herald-a11y audits accessibility).
+- **PR template** -- Standardized pull request format with bead references and checklist.
+
+---
+
+For setup instructions, see [quick-start.md](quick-start.md).
+
+For command and skill reference, see [commands-guide.md](commands-guide.md).
